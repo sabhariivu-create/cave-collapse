@@ -23,7 +23,8 @@
     menu: document.getElementById("menuScreen"), pause: document.getElementById("pauseScreen"),
     message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
     messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
-    messageButton: document.getElementById("messageButton"), objectiveSummary: document.getElementById("objectiveSummary")
+    messageButton: document.getElementById("messageButton"), objectiveSummary: document.getElementById("objectiveSummary"),
+    gameOverCheckpoint: document.getElementById("gameOverCheckpointButton")
   };
 
   const input = {
@@ -571,6 +572,7 @@
       document.getElementById("restartPauseButton").addEventListener("click",()=>this.restartFromCheckpoint());
       document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
       document.getElementById("messageMenuButton").addEventListener("click",()=>this.menu());
+      ui.gameOverCheckpoint.addEventListener("click",()=>this.restartFromCheckpoint());
       ui.messageButton.addEventListener("click",()=>this.messageAction());
       ui.hudPause.addEventListener("click",()=>this.togglePause());
       ui.hudRestart.addEventListener("click",()=>this.restartFromCheckpoint());
@@ -719,8 +721,10 @@
       ui.message.classList.add("screen--visible");
       ui.objectiveSummary.classList.remove("objective-summary--visible");
       ui.objectiveSummary.innerHTML="";
-      if(type==="dead"){ui.messageCode.textContent="RUN ENDED";ui.messageTitle.textContent="CAVE IN";ui.messageText.textContent="The cave claimed another explorer.";ui.messageButton.textContent="TRY AGAIN";audio.death();}
-      else if(type==="level"){
+      ui.message.classList.toggle("gameover-screen",type==="dead");
+      ui.gameOverCheckpoint.style.display=type==="dead"&&this.checkpointRespawn?"block":"none";
+      if(type==="dead"){
+      }else if(type==="level"){
         ui.messageCode.textContent="SECTOR CLEARED";ui.messageTitle.textContent="DESCENT DEEPENS";
         ui.messageText.textContent=this.levelIndex===0?"BEGINNER DESCENT COMPLETE":"SECTOR OBJECTIVES COMPLETE";
         ui.messageButton.textContent="NEXT LEVEL";audio.win();
@@ -734,6 +738,15 @@
           :this.levelIndex<=1
           ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
           :`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`;
+      }
+      if(type==="dead"){
+        ui.messageCode.textContent="DESCENT FAILED";
+        ui.messageTitle.textContent="GAME OVER";
+        ui.messageText.textContent=this.levelIndex===0?"The beginner cave claimed this run. Retry and use the route markers.":"The cave collapsed before the escape was complete.";
+        ui.messageButton.textContent="RETRY LEVEL";
+        ui.objectiveSummary.classList.add("objective-summary--visible");
+        ui.objectiveSummary.innerHTML=`<div><span>FINAL SCORE</span><b>${String(this.score).padStart(6,"0")}</b></div><div><span>ESSENTIAL TOOLS</span><b>${this.toolCount}/4</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div>${this.levelIndex>=2?`<div><span>HIDDEN ITEMS</span><b>${this.hiddenCollected}/${this.hiddenTotal}</b></div>`:""}${this.levelIndex>=3?`<div><span>CHECKPOINTS</span><b>${this.checkpointCount}/${this.levelIndex===3?3:4}</b></div>`:""}${this.checkpointRespawn?`<div><span>LATEST CHECKPOINT</span><b>AVAILABLE</b></div>`:""}`;
+        audio.death();
       }
       else {ui.messageCode.textContent="PROTOCOL COMPLETE";ui.messageTitle.textContent="ESCAPED";ui.messageText.textContent=`All caverns cleared. Final score ${this.score}.`;ui.messageButton.textContent="PLAY AGAIN";audio.win();}
       this.messageActionType=type;
@@ -868,15 +881,6 @@
     }
     death() {
       if(this.state!=="playing")return;
-      if(this.checkpointRespawn){
-        this.player.x=this.checkpointRespawn.x;this.player.y=this.checkpointRespawn.y;
-        this.player.vx=0;this.player.vy=0;this.player.invincible=1.5;
-        this.health=3;this.timer=Math.max(this.timer,30);this.updateUI();
-        this.checkpointMessage="CHECKPOINT RESTORE — PROGRESS KEPT";
-        this.checkpointMessageTime=2.4;
-        this.burst(this.player.x+15,this.player.y+20,"#ffb13b",14);audio.death();
-        return;
-      }
       this.message("dead");
     }
     startVictory(){

@@ -295,6 +295,16 @@ canvas {
 .objective-summary--visible { display:block; }
 .objective-summary div { display:flex; justify-content:space-between; gap:16px; padding:4px 0; color:#97898a; font-size:.62rem; letter-spacing:.08em; }
 .objective-summary b { color:var(--amber); }
+.gameover-screen { background:radial-gradient(circle,rgba(91,26,23,.38),rgba(5,4,7,.98)); }
+.gameover-screen .panel { width:min(520px,100%); border-left:0; border-top:3px solid #e85d24; background:rgba(18,8,10,.94); }
+.gameover-screen .panel__code { color:#e85d24; }
+.gameover-screen .panel h2 { color:#f5ead7; text-shadow:4px 4px 0 #4a1d1b; }
+.gameover-screen .objective-summary { display:block; margin:14px auto; padding:10px 14px; border-color:rgba(232,93,36,.28); background:rgba(60,20,18,.24); }
+.gameover-screen .objective-summary div { padding:5px 0; }
+.gameover-screen .objective-summary b { color:#ffb13b; }
+.gameover-screen .secondary { border-color:rgba(232,93,36,.45); }
+#gameOverCheckpointButton { display:none; }
+#gameOverCheckpointButton--visible { display:block; }
 
 .primary, .secondary {
   display: block;
