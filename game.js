@@ -62,18 +62,33 @@
   });
 
   const audio = {
-    context: null, muted:false,
+    context: null, muted:false, musicVolume:.35, sfxVolume:.70,
+    musicTimer:null, musicStep:0,
+    loadPreferences(){
+      try{
+        const saved=JSON.parse(localStorage.getItem("g0164Audio")||"{}");
+        this.musicVolume=Number.isFinite(saved.musicVolume)?clamp(saved.musicVolume,0,1):.35;
+        this.sfxVolume=Number.isFinite(saved.sfxVolume)?clamp(saved.sfxVolume,0,1):.70;
+        this.muted=saved.muted===true;
+      }catch{
+        this.musicVolume=.35;this.sfxVolume=.70;this.muted=false;
+      }
+    },
+    savePreferences(){
+      localStorage.setItem("g0164Audio",JSON.stringify({musicVolume:this.musicVolume,sfxVolume:this.sfxVolume,muted:this.muted}));
+    },
     init() {
       if (!this.context) this.context = new (window.AudioContext || window.webkitAudioContext)();
       if (this.context.state === "suspended") this.context.resume();
     },
-    tone(freq, duration, type = "sine", volume = .06, slide = 0) {
+    tone(freq, duration, type = "sine", volume = .06, slide = 0, channel="sfx") {
       if (!this.context || this.muted) return;
       const now = this.context.currentTime;
       const osc = this.context.createOscillator(), gain = this.context.createGain();
       osc.type = type; osc.frequency.setValueAtTime(freq, now);
       if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), now + duration);
-      gain.gain.setValueAtTime(volume, now);
+      const channelVolume=channel==="music"?this.musicVolume:this.sfxVolume;
+      gain.gain.setValueAtTime(volume*channelVolume, now);
       gain.gain.exponentialRampToValueAtTime(.001, now + duration);
       osc.connect(gain); gain.connect(this.context.destination);
       osc.start(now); osc.stop(now + duration);
@@ -83,7 +98,14 @@
     rock() { this.tone(95,.18,"sawtooth",.08,-50); },
     death() { this.tone(180,.35,"sawtooth",.07,-130); },
     win() { this.tone(420,.18,"sine",.06,180); setTimeout(() => this.tone(620,.22,"sine",.05,180),120); },
-    toggle() { this.muted=!this.muted; return this.muted; }
+    toggle() { this.muted=!this.muted;this.savePreferences();if(this.muted)this.stopMusic();else this.startMusic();return this.muted; },
+    startMusic(){
+      if(!this.context||this.muted||this.musicTimer)return;
+      const notes=[110,130.81,98,146.83,110,164.81,130.81,98];
+      const step=()=>{if(this.muted||!this.context)return;const note=notes[this.musicStep%notes.length];this.tone(note,.48,"sine",.055,0,"music");this.tone(note/2,.7,"triangle",.025,0,"music");this.musicStep++;};
+      step();this.musicTimer=setInterval(step,900);
+    },
+    stopMusic(){if(this.musicTimer){clearInterval(this.musicTimer);this.musicTimer=null;}}
   };
 
   class Player {
@@ -93,9 +115,11 @@
       this.spawnX=x; this.spawnY=y; this.invincible=0; this.anim=0;
       this.coyote=0; this.jumpBuffer=0;
       this.wasOnGround=false; this.landTime=0; this.collectTime=0;
+      this.stepTimer=0;
     }
     update(dt, platforms, worldWidth, gates=[]) {
       this.anim+=dt;
+      this.stepTimer-=dt;
       this.wasOnGround=this.onGround;
       const accel=1500, max=input.sprint?360:270, friction=1800;
       if (input.jumpPressed) this.jumpBuffer=.12;
@@ -110,6 +134,10 @@
         else this.vx-=Math.sign(this.vx)*friction*dt;
       }
       this.vx=clamp(this.vx,-max,max);
+      if(this.onGround&&Math.abs(this.vx)>20&&this.stepTimer<=0){
+        this.stepTimer=input.sprint?.23:.31;
+        audio.tone(72,.045,"square",.018,-12,"sfx");
+      }
       if (this.jumpBuffer>0 && this.coyote>0) {
         this.vy=-545; this.onGround=false; audio.jump();
         this.coyote=0; this.jumpBuffer=0;
@@ -511,7 +539,7 @@
   class Game {
     constructor() {
       this.state="menu"; this.levelIndex=0; this.score=0; this.best=Number(localStorage.getItem("g0164Best")||0);
-      this.completedLevels=this.loadProgress();
+      this.completedLevels=this.loadProgress();audio.loadPreferences();
       this.cameraX=0; this.time=0; this.rockTimer=0; this.particles=[];
       ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
       document.getElementById("menuBestLabel").textContent=String(this.best).padStart(6,"0");
@@ -530,6 +558,15 @@
         document.querySelector("#soundButton span").textContent=muted?"SOUND: OFF":"SOUND: ON";
         if(!muted)audio.tone(520,.09,"sine",.04,100);
       });
+      const musicVolume=document.getElementById("musicVolume"),sfxVolume=document.getElementById("sfxVolume");
+      musicVolume.value=Math.round(audio.musicVolume*100);sfxVolume.value=Math.round(audio.sfxVolume*100);
+      document.getElementById("musicVolumeValue").textContent=`${musicVolume.value}%`;
+      document.getElementById("sfxVolumeValue").textContent=`${sfxVolume.value}%`;
+      musicVolume.addEventListener("input",()=>{audio.musicVolume=Number(musicVolume.value)/100;document.getElementById("musicVolumeValue").textContent=`${musicVolume.value}%`;audio.savePreferences();});
+      sfxVolume.addEventListener("input",()=>{audio.sfxVolume=Number(sfxVolume.value)/100;document.getElementById("sfxVolumeValue").textContent=`${sfxVolume.value}%`;audio.savePreferences();});
+      document.getElementById("muteButton").addEventListener("click",()=>{audio.init();const muted=audio.toggle();document.getElementById("muteButton").textContent=muted?"UNMUTE ALL":"MUTE ALL";});
+      document.getElementById("muteButton").textContent=audio.muted?"UNMUTE ALL":"MUTE ALL";
+      document.querySelector("#soundButton span").textContent=audio.muted?"SOUND: OFF":"SOUND: ON";
       document.getElementById("resumeButton").addEventListener("click",()=>this.togglePause());
       document.getElementById("restartPauseButton").addEventListener("click",()=>this.restartFromCheckpoint());
       document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
@@ -546,6 +583,7 @@
       ui.hudInventory.addEventListener("click",()=>this.toggleInventory());
       ui.inventoryClose.addEventListener("click",()=>this.toggleInventory(false));
       document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.state==="playing")this.togglePause();});
+      window.addEventListener("pointerdown",()=>{audio.init();audio.startMusic();},{once:true});
       requestAnimationFrame(t=>this.loop(t));
     }
     menu() {
@@ -553,6 +591,7 @@
       ui.hud.classList.remove("game-hud--visible");ui.hudControls.classList.remove("hud-controls--visible");
       this.toggleInventory(false);
       this.showMenuView("menuHome");
+      audio.startMusic();
     }
     showMenuView(id) {
       document.querySelectorAll(".menu-view").forEach(view=>view.classList.toggle("menu-view--active",view.id===id));
@@ -592,6 +631,7 @@
     }
     start(index, resetLevel=false, resetScore=false) {
       audio.init(); this.levelIndex=index; this.state="playing";
+      audio.startMusic();
       if(index===0 || resetScore) { this.score=0; this.levelStartScore=0; }
       else if(resetLevel) this.score=this.levelStartScore;
       else this.levelStartScore=this.score;

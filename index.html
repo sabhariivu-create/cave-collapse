@@ -96,6 +96,11 @@
             <button class="menu-button" id="instructionsButton"><span>INSTRUCTIONS</span><small>CONTROLS & SURVIVAL</small></button>
             <button class="menu-button" id="levelSelectButton"><span>LEVEL SELECT</span><small>CHOOSE A DESCENT</small></button>
             <button class="menu-button menu-button--sound" id="soundButton"><span>SOUND: ON</span><small>AUDIO SYSTEM</small></button>
+            <div class="audio-settings">
+              <label>MUSIC <input id="musicVolume" type="range" min="0" max="100" value="35"><b id="musicVolumeValue">35%</b></label>
+              <label>SFX <input id="sfxVolume" type="range" min="0" max="100" value="70"><b id="sfxVolumeValue">70%</b></label>
+              <button id="muteButton" type="button">MUTE ALL</button>
+            </div>
           </div>
 
           <div class="menu-view" id="instructionsView">
