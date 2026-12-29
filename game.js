@@ -483,6 +483,7 @@
   class Game {
     constructor() {
       this.state="menu"; this.levelIndex=0; this.score=0; this.best=Number(localStorage.getItem("g0164Best")||0);
+      this.completedLevels=this.loadProgress();
       this.cameraX=0; this.time=0; this.rockTimer=0; this.particles=[];
       ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
       document.getElementById("menuBestLabel").textContent=String(this.best).padStart(6,"0");
@@ -492,7 +493,9 @@
       document.getElementById("levelSelectButton").addEventListener("click",()=>this.showMenuView("levelView"));
       document.getElementById("levelsBack").addEventListener("click",()=>this.showMenuView("menuHome"));
       document.querySelectorAll("[data-level]").forEach(button=>button.addEventListener("click",()=>{
-        audio.init();this.start(Number(button.dataset.level),false,true);
+        const index=Number(button.dataset.level);
+        if(index>0&&!this.completedLevels.includes(index-1)){audio.tone(95,.15,"sawtooth",.06,-40);return;}
+        audio.init();this.start(index,false,true);
       }));
       document.getElementById("soundButton").addEventListener("click",()=>{
         audio.init();const muted=audio.toggle();
@@ -522,6 +525,39 @@
     }
     showMenuView(id) {
       document.querySelectorAll(".menu-view").forEach(view=>view.classList.toggle("menu-view--active",view.id===id));
+      if(id==="levelView")this.updateLevelCards();
+    }
+    loadProgress(){
+      try{
+        const saved=JSON.parse(localStorage.getItem("g0164CompletedLevels")||"[]");
+        return Array.isArray(saved)?saved.filter(n=>Number.isInteger(n)&&n>=0&&n<5):[];
+      }catch{
+        return [];
+      }
+    }
+    saveProgress(){
+      localStorage.setItem("g0164CompletedLevels",JSON.stringify(this.completedLevels));
+    }
+    completeLevel(index){
+      if(!this.completedLevels.includes(index)){
+        this.completedLevels.push(index);
+        this.completedLevels.sort((a,b)=>a-b);
+        this.saveProgress();
+      }
+      this.updateLevelCards();
+    }
+    updateLevelCards(){
+      document.querySelectorAll("[data-level]").forEach(button=>{
+        const index=Number(button.dataset.level);
+        const unlocked=index===0||this.completedLevels.includes(index-1);
+        const completed=this.completedLevels.includes(index);
+        button.classList.toggle("locked",!unlocked);
+        button.classList.toggle("completed",completed);
+        button.disabled=!unlocked;
+        const status=button.querySelector("small");
+        status.textContent=completed?"COMPLETED":unlocked?"READY TO DESCEND":`COMPLETE LEVEL ${index} TO UNLOCK`;
+        button.setAttribute("aria-label",`${button.querySelector("b").textContent}: ${completed?"completed":unlocked?"unlocked":"locked"}`);
+      });
     }
     start(index, resetLevel=false, resetScore=false) {
       audio.init(); this.levelIndex=index; this.state="playing";
@@ -580,6 +616,11 @@
       if(this.messageActionType==="dead")this.start(this.levelIndex,true);
       else if(this.messageActionType==="level")this.start(this.levelIndex+1);
       else this.start(0);
+    }
+    completeAndAdvance(){
+      this.completeLevel(this.levelIndex);
+      if(this.levelIndex===levels.length-1)this.startVictory();
+      else this.message("level");
     }
     updateUI() {
       ui.level.textContent="LEVEL "+(this.levelIndex+1)+" // "+levels[this.levelIndex].name;
@@ -685,8 +726,7 @@
       if(overlap(this.player,this.exit) && this.toolCount===4 && (this.levelIndex<2||this.hiddenCollected===this.hiddenTotal) && (this.levelIndex!==3||this.checkpointCount===3) && (this.levelIndex!==4||this.checkpointCount===4)) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
-        if(this.levelIndex===levels.length-1)this.startVictory();
-        else this.message("level");
+        this.completeAndAdvance();
       }
       const lookahead=clamp(this.player.vx*.28,-90,90);
       const target=clamp(this.player.x-W*.38+lookahead,0,levels[this.levelIndex].width-W);

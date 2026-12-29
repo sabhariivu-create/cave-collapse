@@ -223,6 +223,10 @@ canvas {
 .level-card b { font-size:.72rem; letter-spacing:.08em; }
 .level-card small { color:#776c68; font-size:.52rem; letter-spacing:.12em; }
 .level-card:hover { border-left-color:var(--amber); background:rgba(82,48,39,.82); transform:translateX(5px); }
+.level-card.locked { opacity:.48; filter:saturate(.35); cursor:not-allowed; }
+.level-card.locked:hover { transform:none; border-left-color:#59464a; background:rgba(35,25,34,.72); }
+.level-card.completed span::after { content:" ✓"; color:#58c4bd; font-size:.65rem; }
+.level-card.locked span::after { content:" 🔒"; font-size:.65rem; }
 
 .menu-footer { display:flex; justify-content:space-between; margin-top:18px; color:#584e4c; font-size:.48rem; letter-spacing:.12em; }
 .menu-footer b { color:var(--amber); }
