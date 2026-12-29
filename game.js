@@ -1,0 +1,338 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = 960, H = 540;
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  const ui = {
+    level: document.getElementById("levelLabel"), crystals: document.getElementById("crystalLabel"),
+    score: document.getElementById("scoreLabel"), best: document.getElementById("bestLabel"),
+    menu: document.getElementById("menuScreen"), pause: document.getElementById("pauseScreen"),
+    message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
+    messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
+    messageButton: document.getElementById("messageButton")
+  };
+
+  const input = {
+    left: false, right: false, jump: false, jumpPressed: false,
+    key(e, down) {
+      const key = e.key.toLowerCase();
+      if (["arrowleft","arrowright","arrowup"," ","a","d","w","p","escape"].includes(key)) e.preventDefault();
+      if (key === "arrowleft" || key === "a") this.left = down;
+      if (key === "arrowright" || key === "d") this.right = down;
+      if (key === "arrowup" || key === "w" || key === " ") {
+        if (down && !this.jump) this.jumpPressed = true;
+        this.jump = down;
+      }
+      if (down && (key === "p" || key === "escape")) game.togglePause();
+    },
+    reset() { this.left = this.right = this.jump = this.jumpPressed = false; }
+  };
+  window.addEventListener("keydown", e => input.key(e, true));
+  window.addEventListener("keyup", e => input.key(e, false));
+  window.addEventListener("blur", () => input.reset());
+
+  document.querySelectorAll("[data-action]").forEach(button => {
+    const action = button.dataset.action;
+    const set = down => {
+      if (action === "left") input.left = down;
+      if (action === "right") input.right = down;
+      if (action === "jump") {
+        if (down && !input.jump) input.jumpPressed = true;
+        input.jump = down;
+      }
+    };
+    button.addEventListener("pointerdown", e => { e.preventDefault(); button.setPointerCapture(e.pointerId); set(true); });
+    button.addEventListener("pointerup", () => set(false));
+    button.addEventListener("pointercancel", () => set(false));
+  });
+
+  const audio = {
+    context: null,
+    init() {
+      if (!this.context) this.context = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.context.state === "suspended") this.context.resume();
+    },
+    tone(freq, duration, type = "sine", volume = .06, slide = 0) {
+      if (!this.context) return;
+      const now = this.context.currentTime;
+      const osc = this.context.createOscillator(), gain = this.context.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, now);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), now + duration);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+      osc.connect(gain); gain.connect(this.context.destination);
+      osc.start(now); osc.stop(now + duration);
+    },
+    jump() { this.tone(260,.11,"square",.035,130); },
+    crystal() { this.tone(620,.12,"sine",.05,320); },
+    rock() { this.tone(95,.18,"sawtooth",.08,-50); },
+    death() { this.tone(180,.35,"sawtooth",.07,-130); },
+    win() { this.tone(420,.18,"sine",.06,180); setTimeout(() => this.tone(620,.22,"sine",.05,180),120); }
+  };
+
+  class Player {
+    constructor(x, y) {
+      this.x=x; this.y=y; this.w=30; this.h=42;
+      this.vx=0; this.vy=0; this.onGround=false; this.facing=1;
+      this.spawnX=x; this.spawnY=y; this.invincible=0;
+    }
+    update(dt, platforms) {
+      const accel=1500, max=270, friction=1600;
+      if (input.left) { this.vx-=accel*dt; this.facing=-1; }
+      if (input.right) { this.vx+=accel*dt; this.facing=1; }
+      if (!input.left && !input.right) {
+        if (Math.abs(this.vx)<friction*dt) this.vx=0;
+        else this.vx-=Math.sign(this.vx)*friction*dt;
+      }
+      this.vx=clamp(this.vx,-max,max);
+      if (input.jumpPressed && this.onGround) {
+        this.vy=-545; this.onGround=false; audio.jump();
+      }
+      input.jumpPressed=false;
+      this.vy=Math.min(760,this.vy+1150*dt);
+      this.x+=this.vx*dt;
+      for (const p of platforms) {
+        if (overlap(this,p) && this.vx!==0) {
+          if (this.vx>0) this.x=p.x-this.w; else this.x=p.x+p.w;
+          this.vx=0;
+        }
+      }
+      this.y+=this.vy*dt; this.onGround=false;
+      for (const p of platforms) {
+        if (overlap(this,p)) {
+          if (this.vy>=0 && this.y+this.h-this.vy*dt<=p.y+8) {
+            this.y=p.y-this.h; this.vy=0; this.onGround=true;
+            if (p.breaking) p.step();
+          } else if (this.vy<0 && this.y-this.vy*dt>=p.y+p.h-8) {
+            this.y=p.y+p.h; this.vy=0;
+          }
+        }
+      }
+      this.invincible=Math.max(0,this.invincible-dt);
+    }
+    draw(c, camX) {
+      const x=Math.round(this.x-camX), y=Math.round(this.y);
+      c.save(); c.translate(x+this.w/2,y);
+      c.scale(this.facing,1);
+      c.fillStyle="#e8dcc8"; c.fillRect(-10,-2,20,13);
+      c.fillStyle="#f0c76d"; c.fillRect(-8,-8,16,9);
+      c.fillStyle="#1a1119"; c.fillRect(-11,8,22,25);
+      c.fillStyle="#ffb13b"; c.fillRect(-13,12,26,5);
+      c.fillStyle="#ead7bd"; c.fillRect(-9,33,7,9); c.fillRect(3,33,7,9);
+      c.fillStyle="#9070ff"; c.fillRect(-4,14,8,8);
+      c.restore();
+    }
+  }
+
+  class Platform {
+    constructor(x,y,w,h,type="stone") {
+      this.x=x; this.y=y; this.w=w; this.h=h; this.type=type;
+      this.breaking=false; this.timer=0; this.falling=false; this.vy=0;
+    }
+    step() {
+      if (this.type==="crumble" && !this.breaking) { this.breaking=true; this.timer=.55; }
+    }
+    update(dt) {
+      if (this.breaking) {
+        this.timer-=dt;
+        if (this.timer<=0) { this.falling=true; this.breaking=false; }
+      }
+      if (this.falling) { this.vy+=900*dt; this.y+=this.vy*dt; }
+    }
+    draw(c,camX) {
+      if (this.falling && this.y>H+100) return;
+      const x=this.x-camX, y=this.y;
+      c.fillStyle=this.type==="crumble"?"#5d453a":"#342830";
+      c.fillRect(x,y,this.w,this.h);
+      c.fillStyle=this.type==="crumble"?"#806151":"#51404a";
+      c.fillRect(x,y,this.w,5);
+      c.strokeStyle="rgba(255,177,59,.12)"; c.lineWidth=1;
+      for(let sx=x+15;sx<x+this.w;sx+=38) c.beginPath(),c.moveTo(sx,y+6),c.lineTo(sx-8,y+this.h),c.stroke();
+      if (this.breaking) {
+        c.fillStyle=`rgba(255,177,59,${.25+Math.sin(this.timer*35)*.2})`;
+        c.fillRect(x,y,this.w,this.h);
+      }
+    }
+  }
+
+  class Crystal {
+    constructor(x,y) { this.x=x; this.y=y; this.w=24; this.h=30; this.taken=false; this.phase=rand(0,6); }
+    update(dt) { this.phase+=dt*3; }
+    draw(c,camX) {
+      if(this.taken)return;
+      const x=this.x-camX+12,y=this.y+15+Math.sin(this.phase)*5;
+      c.save(); c.translate(x,y); c.rotate(Math.sin(this.phase)*.12);
+      c.fillStyle="#9070ff"; c.beginPath(); c.moveTo(0,-14);c.lineTo(10,-4);c.lineTo(6,13);c.lineTo(-7,13);c.lineTo(-11,-4);c.closePath();c.fill();
+      c.fillStyle="#d9cfff"; c.beginPath();c.moveTo(0,-10);c.lineTo(4,-3);c.lineTo(0,8);c.lineTo(-4,-3);c.closePath();c.fill();
+      c.restore();
+    }
+  }
+
+  class Rock {
+    constructor(x,y) { this.x=x; this.y=y; this.w=26; this.h=26; this.vy=80; this.active=true; this.rot=0; }
+    update(dt) { this.vy+=900*dt; this.y+=this.vy*dt; this.rot+=dt*5; }
+    draw(c,camX) {
+      if(!this.active)return;
+      c.save();c.translate(this.x-camX+13,this.y+13);c.rotate(this.rot);
+      c.fillStyle="#6b5548";c.beginPath();c.moveTo(-12,-7);c.lineTo(-4,-13);c.lineTo(10,-9);c.lineTo(13,5);c.lineTo(3,13);c.lineTo(-11,8);c.closePath();c.fill();
+      c.strokeStyle="#9a745c";c.stroke();c.restore();
+    }
+  }
+
+  class Particle {
+    constructor(x,y,color) { this.x=x;this.y=y;this.vx=rand(-120,120);this.vy=rand(-160,-30);this.life=rand(.35,.75);this.max=this.life;this.color=color; }
+    update(dt){this.vy+=400*dt;this.x+=this.vx*dt;this.y+=this.vy*dt;this.life-=dt;}
+    draw(c,camX){c.globalAlpha=clamp(this.life/this.max,0,1);c.fillStyle=this.color;c.fillRect(this.x-camX,this.y,4,4);c.globalAlpha=1;}
+  }
+
+  const levels = [
+    {
+      name:"THE FIRST DESCENT", width:2500, spawn:[70,400], exit:[2380,390],
+      platforms:[[0,470,520,90],[570,430,220,130],[850,470,320,90],[1200,410,180,150],[1430,470,280,90],[1770,410,160,150],[1980,470,520,90],
+        [330,350,130,20],[690,310,120,20,"crumble"],[970,330,130,20],[1260,280,130,20],[1530,350,120,20,"crumble"],[1810,295,120,20]],
+      crystals:[[370,310],[720,270],[1010,290],[1300,240],[1570,310],[1840,255],[2160,415]],
+      rocks:[{x:890,t:1.2},{x:1320,t:2.1},{x:2070,t:1.7}]
+    },
+    {
+      name:"SHATTERED BRIDGE", width:2800, spawn:[60,400], exit:[2670,390],
+      platforms:[[0,470,390,90],[440,470,160,90],[650,420,130,140],[830,470,180,90],[1060,390,130,170],[1240,470,250,90],[1540,390,140,170],[1730,470,180,90],[1960,420,130,140],[2140,470,170,90],[2360,390,120,170],[2530,470,270,90],
+        [250,330,120,20,"crumble"],[500,300,120,20],[850,310,110,20,"crumble"],[1100,250,110,20],[1320,320,120,20,"crumble"],[1600,250,120,20],[1780,320,110,20,"crumble"],[2020,280,120,20],[2400,250,110,20,"crumble"]],
+      crystals:[[290,290],[540,260],[890,270],[1140,210],[1360,280],[1640,210],[1820,280],[2060,240],[2430,210],[2600,420]],
+      rocks:[{x:470,t:.8},{x:870,t:1.4},{x:1260,t:.9},{x:1780,t:1.5},{x:2390,t:1.1}]
+    },
+    {
+      name:"THE BLACK CHASM", width:3100, spawn:[55,400], exit:[2970,390],
+      platforms:[[0,470,300,90],[350,470,130,90],[530,410,110,150],[690,470,160,90],[900,390,120,170],[1070,470,170,90],[1290,410,100,150],[1440,470,150,90],[1640,370,120,190],[1810,470,190,90],[2050,400,110,160],[2210,470,140,90],[2400,380,120,180],[2570,470,170,90],[2790,400,120,160],[2960,470,140,90],
+        [180,330,100,20,"crumble"],[370,290,100,20],[560,250,100,20,"crumble"],[730,310,100,20],[930,220,100,20,"crumble"],[1100,300,100,20],[1320,250,100,20,"crumble"],[1470,300,100,20],[1680,210,100,20,"crumble"],[1850,300,100,20],[2080,240,100,20,"crumble"],[2240,300,100,20],[2430,220,100,20,"crumble"],[2610,300,100,20],[2820,240,100,20,"crumble"]],
+      crystals:[[220,290],[410,250],[600,210],[770,270],[970,180],[1140,260],[1360,210],[1510,260],[1720,170],[1890,260],[2120,200],[2280,260],[2470,180],[2650,260],[2860,200],[3010,420]],
+      rocks:[{x:380,t:.7},{x:720,t:1.2},{x:930,t:.6},{x:1310,t:1.3},{x:1660,t:.8},{x:2080,t:1.1},{x:2430,t:.7},{x:2820,t:1.0}]
+    }
+  ];
+
+  class Game {
+    constructor() {
+      this.state="menu"; this.levelIndex=0; this.score=0; this.best=Number(localStorage.getItem("g0164Best")||0);
+      this.cameraX=0; this.time=0; this.rockTimer=0; this.particles=[];
+      ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
+      document.getElementById("startButton").addEventListener("click",()=>{audio.init();this.start(0);});
+      document.getElementById("resumeButton").addEventListener("click",()=>this.togglePause());
+      document.getElementById("restartPauseButton").addEventListener("click",()=>this.start(this.levelIndex,true));
+      document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
+      document.getElementById("messageMenuButton").addEventListener("click",()=>this.menu());
+      ui.messageButton.addEventListener("click",()=>this.messageAction());
+      document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.state==="playing")this.togglePause();});
+      requestAnimationFrame(t=>this.loop(t));
+    }
+    menu() {
+      this.state="menu"; input.reset(); ui.menu.classList.add("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
+    }
+    start(index, resetLevel=false) {
+      audio.init(); this.levelIndex=index; this.state="playing";
+      if(index===0) { this.score=0; this.levelStartScore=0; }
+      else if(resetLevel) this.score=this.levelStartScore;
+      else this.levelStartScore=this.score;
+      const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
+      this.crystals=l.crystals.map(c=>new Crystal(...c)); this.rocks=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t}));
+      this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
+      this.collected=0; this.levelTotal=this.crystals.length;
+      ui.menu.classList.remove("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
+      this.updateUI();
+    }
+    togglePause() {
+      if(this.state==="playing"){this.state="paused";ui.pause.classList.add("screen--visible");input.reset();}
+      else if(this.state==="paused"){this.state="playing";ui.pause.classList.remove("screen--visible");}
+    }
+    message(type) {
+      this.state=type==="won"?"won":"dead";
+      ui.message.classList.add("screen--visible");
+      if(type==="dead"){ui.messageCode.textContent="RUN ENDED";ui.messageTitle.textContent="CAVE IN";ui.messageText.textContent="The cave claimed another explorer.";ui.messageButton.textContent="TRY AGAIN";audio.death();}
+      else if(type==="level"){ui.messageCode.textContent="SECTOR CLEARED";ui.messageTitle.textContent="DESCENT DEEPENS";ui.messageText.textContent=`${this.collected}/${this.levelTotal} crystals recovered. Score ${this.score}.`;ui.messageButton.textContent="NEXT LEVEL";audio.win();}
+      else {ui.messageCode.textContent="PROTOCOL COMPLETE";ui.messageTitle.textContent="ESCAPED";ui.messageText.textContent=`All caverns cleared. Final score ${this.score}.`;ui.messageButton.textContent="PLAY AGAIN";audio.win();}
+      this.messageActionType=type;
+    }
+    messageAction() {
+      if(this.messageActionType==="dead")this.start(this.levelIndex,true);
+      else if(this.messageActionType==="level")this.start(this.levelIndex+1);
+      else this.start(0);
+    }
+    updateUI() {
+      ui.level.textContent="LEVEL "+(this.levelIndex+1)+" // "+levels[this.levelIndex].name;
+      ui.crystals.textContent=`CRYSTALS ${this.collected}/${this.levelTotal}`;
+      ui.score.textContent="SCORE "+String(this.score).padStart(6,"0");
+    }
+    burst(x,y,color,count=10) {
+      for(let i=0;i<count;i++)this.particles.push(new Particle(x,y,color));
+    }
+    update(dt) {
+      if(this.state!=="playing")return;
+      this.time+=dt;
+      this.player.update(dt,this.platforms);
+      this.platforms.forEach(p=>p.update(dt));
+      this.crystals.forEach(c=>c.update(dt));
+      this.rocks.forEach(r=>r.update(dt));
+      this.particles.forEach(p=>p.update(dt)); this.particles=this.particles.filter(p=>p.life>0);
+      for(const def of this.rockDefs) {
+        def.t-=dt;
+        if(def.t<=0){this.rocks.push(new Rock(def.x,-40));def.t=rand(2.2,4.2);audio.rock();}
+      }
+      this.rocks=this.rocks.filter(r=>r.active&&r.y<H+100);
+      for(const r of this.rocks) {
+        if(overlap(this.player,r)&&this.player.invincible<=0){this.player.invincible=.8;this.death();}
+        if(r.y>H+80)r.active=false;
+      }
+      for(const c of this.crystals) {
+        if(!c.taken&&overlap(this.player,c)){c.taken=true;this.collected++;this.score+=250;this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();}
+      }
+      if(this.player.y>H+120)this.death();
+      if(overlap(this.player,this.exit)) {
+        this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
+        this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
+        this.message(this.levelIndex===levels.length-1?"complete":"level");
+      }
+      const target=clamp(this.player.x-W*.38,0,levels[this.levelIndex].width-W);
+      this.cameraX+=(target-this.cameraX)*Math.min(1,dt*5);
+      this.updateUI();
+    }
+    death() {
+      if(this.state==="playing")this.message("dead");
+    }
+    draw() {
+      ctx.clearRect(0,0,W,H);
+      const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,"#120d1b");grad.addColorStop(.55,"#21151f");grad.addColorStop(1,"#0b080d");
+      ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+      const offset=this.cameraX*.18;
+      ctx.fillStyle="rgba(74,49,66,.18)";
+      for(let i=-2;i<12;i++){const x=i*180-offset%180;ctx.beginPath();ctx.moveTo(x,H);ctx.lineTo(x+70,130);ctx.lineTo(x+110,130);ctx.lineTo(x+160,H);ctx.fill();}
+      ctx.fillStyle="rgba(255,177,59,.035)";
+      for(let i=0;i<18;i++){const x=(i*137-this.cameraX*.35)%W;ctx.beginPath();ctx.arc(x,80+(i*83)%390,2+(i%3),0,7);ctx.fill();}
+      if(this.state==="menu") {
+        ctx.fillStyle="#f5ead7";ctx.font="900 54px Arial";ctx.textAlign="center";ctx.fillText("G0164",W/2,H/2-25);
+        ctx.fillStyle="#ffb13b";ctx.font="700 16px Arial";ctx.fillText("CAVE COLLAPSE // SYSTEM READY",W/2,H/2+15);return;
+      }
+      this.platforms.forEach(p=>p.draw(ctx,this.cameraX));
+      this.crystals.forEach(c=>c.draw(ctx,this.cameraX));
+      this.rocks.forEach(r=>r.draw(ctx,this.cameraX));
+      const ex=this.exit.x-this.cameraX;
+      ctx.fillStyle="#9070ff";ctx.fillRect(ex,this.exit.y,50,80);ctx.fillStyle="#d9cfff";ctx.fillRect(ex+8,this.exit.y+8,34,64);
+      ctx.fillStyle="#09070d";ctx.fillRect(ex+16,this.exit.y+18,18,54);
+      ctx.fillStyle="#ffb13b";ctx.fillRect(ex+20,this.exit.y+30,10,10);
+      this.particles.forEach(p=>p.draw(ctx,this.cameraX));
+      if(this.player)this.player.draw(ctx,this.cameraX);
+      ctx.fillStyle="rgba(255,177,59,.08)";ctx.fillRect(0,H-4,W,4);
+      ctx.fillStyle="rgba(255,255,255,.025)";
+      for(let y=0;y<H;y+=4)ctx.fillRect(0,y,W,1);
+    }
+    loop(t) {
+      const dt=Math.min(.033,(t-(this.lastTime||t))/1000);this.lastTime=t;
+      this.update(dt);this.draw();requestAnimationFrame(n=>this.loop(n));
+    }
+  }
+
+  const game=new Game();
+  window.game=game;
+})();

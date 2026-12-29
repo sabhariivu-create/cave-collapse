@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#09070d">
+  <title>G0164 Cave Collapse</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div>
+        <span class="eyebrow">G0164</span>
+        <h1>CAVE COLLAPSE</h1>
+      </div>
+      <div class="status" aria-live="polite">
+        <span id="levelLabel">LEVEL 1</span>
+        <span id="crystalLabel">CRYSTALS 0/0</span>
+        <span id="scoreLabel">SCORE 000000</span>
+      </div>
+    </header>
+
+    <section class="canvas-wrap" id="canvasWrap">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="G0164 Cave Collapse game canvas"></canvas>
+
+      <div class="screen screen--visible" id="menuScreen">
+        <div class="panel">
+          <span class="panel__code">G0164 // DESCENT PROTOCOL</span>
+          <h2>CAVE<br>COLLAPSE</h2>
+          <p>Escape the collapsing cavern. Collect crystals, avoid falling rock, and reach the exit before the cave closes in.</p>
+          <button class="primary" id="startButton">BEGIN DESCENT</button>
+          <div class="controls-note">
+            <span><b>MOVE</b> A / D or ARROWS</span>
+            <span><b>JUMP</b> W / SPACE / UP</span>
+            <span><b>PAUSE</b> ESC / P</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen" id="pauseScreen">
+        <div class="panel panel--compact">
+          <span class="panel__code">SYSTEM HOLD</span>
+          <h2>PAUSED</h2>
+          <button class="primary" id="resumeButton">RESUME</button>
+          <button class="secondary" id="restartPauseButton">RESTART LEVEL</button>
+          <button class="secondary" id="menuPauseButton">MAIN MENU</button>
+        </div>
+      </div>
+
+      <div class="screen" id="messageScreen">
+        <div class="panel panel--compact">
+          <span class="panel__code" id="messageCode">RUN ENDED</span>
+          <h2 id="messageTitle">CAVE IN</h2>
+          <p id="messageText">The cave claimed another explorer.</p>
+          <button class="primary" id="messageButton">TRY AGAIN</button>
+          <button class="secondary" id="messageMenuButton">MAIN MENU</button>
+        </div>
+      </div>
+
+      <div class="touch-controls" id="touchControls">
+        <div class="touch-group">
+          <button class="touch-button" data-action="left" aria-label="Move left">◀</button>
+          <button class="touch-button" data-action="right" aria-label="Move right">▶</button>
+        </div>
+        <button class="touch-button touch-button--jump" data-action="jump" aria-label="Jump">▲</button>
+      </div>
+    </section>
+
+    <footer>
+      <span>CANVAS ENGINE // RESPONSIVE</span>
+      <span id="bestLabel">BEST 000000</span>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
