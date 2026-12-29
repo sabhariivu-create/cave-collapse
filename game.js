@@ -356,9 +356,17 @@
     }
 
     class Checkpoint {
-      constructor(x,y,index) { this.x=x;this.y=y;this.w=26;this.h=54;this.index=index;this.active=false; }
+      constructor(x,y,index) { this.x=x;this.y=y;this.w=26;this.h=54;this.index=index;this.active=false;this.phase=0; }
+      update(dt){this.phase+=dt;}
       draw(c,camX){
         const x=Math.round(this.x-camX);
+        const pulse=.55+.45*Math.sin(this.phase*7);
+        if(this.active){
+          c.fillStyle=`rgba(255,177,59,${.08+pulse*.08})`;
+          c.fillRect(x-18,this.y-16,56,78);
+          c.fillStyle=`rgba(255,177,59,${.25+pulse*.25})`;
+          c.fillRect(x-8,this.y-8,48,3);
+        }
         c.fillStyle="#6b5548";c.fillRect(x+10,this.y,5,this.h);
         c.fillStyle=this.active?"#ffb13b":"#49383a";c.fillRect(x+15,this.y+5,24,15);
         c.fillStyle=this.active?"#ffe6a3":"#776c68";c.fillRect(x+18,this.y+8,18,9);
@@ -406,7 +414,8 @@
         [330,350,130,20],[690,310,120,20],[970,330,130,20],[1260,280,130,20],[1530,350,120,20],[1810,295,120,20]],
       crystals:[[370,310],[720,270],[1010,290],[1300,240],[1570,310],[1840,255],[2160,415]],
       tools:[["270","420","rope"],["620","400","lantern"],["1260","250","gear"],["1810","265","map"]],
-      rocks:[]
+      rocks:[],
+      checkpoints:[[800,410,0],[1700,410,1]]
     },
     {
       name:"SHATTERED BRIDGE", width:2800, spawn:[60,400], exit:[2670,390],
@@ -417,7 +426,8 @@
         [2200,280,100,20,"stone",{axis:"x",range:55,speed:1.3,phase:1}],[2420,240,100,20,"crumble"]],
       crystals:[[290,290],[540,260],[890,270],[1140,210],[1360,280],[1640,210],[1820,280],[2060,240],[2430,210],[2600,420]],
       tools:[["180","420","rope"],["760","255","lantern"],["1360","220","gear"],["2200","240","map"]],
-      rocks:[{x:470,t:.8},{x:870,t:1.4},{x:1260,t:.9},{x:1780,t:1.5},{x:2390,t:1.1}]
+      rocks:[{x:470,t:.8},{x:870,t:1.4},{x:1260,t:.9},{x:1780,t:1.5},{x:2390,t:1.1}],
+      checkpoints:[[900,410,0],[1800,410,1],[2550,410,2]]
     },
     {
       name:"THE BLACK CHASM", width:3100, spawn:[55,400], exit:[2970,390],
@@ -435,7 +445,8 @@
         [330,190,false],[740,180,false],[1220,160,false],[1810,160,false],[2520,170,false],
         [520,175,true],[1090,150,true],[1690,140,true],[2360,150,true],[2870,180,true]],
       tools:[["180","420","rope"],["570","380","lantern"],["930","190","gear",true],["2080","210","map",true]],
-      rocks:[{x:380,t:.55},{x:720,t:.85},{x:930,t:.45},{x:1310,t:.75},{x:1660,t:.55},{x:2080,t:.65},{x:2430,t:.48},{x:2820,t:.7}]
+      rocks:[{x:380,t:.55},{x:720,t:.85},{x:930,t:.45},{x:1310,t:.75},{x:1660,t:.55},{x:2080,t:.65},{x:2430,t:.48},{x:2820,t:.7}],
+      checkpoints:[[930,340,0],[2070,340,1],[2800,340,2]]
     },
     {
       name:"THE LAST DESCENT", width:3800, spawn:[55,400], exit:[3670,390],
@@ -506,12 +517,12 @@
         if(!muted)audio.tone(520,.09,"sine",.04,100);
       });
       document.getElementById("resumeButton").addEventListener("click",()=>this.togglePause());
-      document.getElementById("restartPauseButton").addEventListener("click",()=>this.start(this.levelIndex,true));
+      document.getElementById("restartPauseButton").addEventListener("click",()=>this.restartFromCheckpoint());
       document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
       document.getElementById("messageMenuButton").addEventListener("click",()=>this.menu());
       ui.messageButton.addEventListener("click",()=>this.messageAction());
       ui.hudPause.addEventListener("click",()=>this.togglePause());
-      ui.hudRestart.addEventListener("click",()=>this.start(this.levelIndex,true));
+      ui.hudRestart.addEventListener("click",()=>this.restartFromCheckpoint());
       ui.hudSound.addEventListener("click",()=>{
         audio.init();const muted=audio.toggle();
         ui.hudSound.querySelector("small").textContent=muted?"MUTED":"SOUND";
@@ -576,12 +587,14 @@
       this.gates=(l.gates||[]).map(g=>new TimedGate(...g));
       this.checkpoints=(l.checkpoints||[]).map(c=>new Checkpoint(...c));
       this.checkpointRespawn=null;this.checkpointIndex=-1;this.checkpointCount=0;this.victoryTime=0;
+      this.checkpointMessage="";this.checkpointMessageTime=0;
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
       this.hiddenTotal=this.crystals.filter(c=>c.hidden).length;this.hiddenCollected=0;
       this.health=3; this.timer=index===0?180:index===1?150:index===2?120:index===3?105:90;
       this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       this.exitLocked=false;
+      this.updateCheckpointLabels();
       this.toggleInventory(false);
       ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
       ui.hudPause.querySelector("span").textContent="Ⅱ";
@@ -594,6 +607,23 @@
       else if(this.state==="paused"){this.state="playing";ui.pause.classList.remove("screen--visible");}
       ui.hudPause.querySelector("span").textContent=this.state==="paused"?"▶":"Ⅱ";
       ui.hudPause.querySelector("small").textContent=this.state==="paused"?"RESUME":"PAUSE";
+    }
+    updateCheckpointLabels(){
+      const label=this.checkpointRespawn?"RESTART FROM CHECKPOINT":"RESTART LEVEL";
+      document.getElementById("restartPauseButton").textContent=label;
+      ui.hudRestart.querySelector("small").textContent=this.checkpointRespawn?"CHECKPOINT":"RESTART";
+      ui.hudRestart.setAttribute("aria-label",label);
+    }
+    restartFromCheckpoint(){
+      if(!this.checkpointRespawn){this.start(this.levelIndex,true);return;}
+      this.state="playing";ui.pause.classList.remove("screen--visible");ui.message.classList.remove("screen--visible");
+      ui.inventoryPanel.classList.remove("inventory-panel--visible");
+      this.player.x=this.checkpointRespawn.x;this.player.y=this.checkpointRespawn.y;
+      this.player.vx=0;this.player.vy=0;this.player.invincible=1.5;
+      this.health=3;this.timer=Math.max(this.timer,30);
+      this.checkpointMessage="RESTARTED FROM LATEST CHECKPOINT";
+      this.checkpointMessageTime=2.4;input.reset();this.updateUI();this.updateCheckpointLabels();
+      this.burst(this.player.x+15,this.player.y+20,"#ffb13b",16);
     }
     toggleInventory(open=null){
       const shouldOpen=open===null?!ui.inventoryPanel.classList.contains("inventory-panel--visible"):open;
@@ -623,10 +653,10 @@
       ui.inventoryObjective.textContent=complete?"OBJECTIVE COMPLETE — EXIT UNLOCKED":"EXIT LOCKED — COLLECT ALL 4 ESSENTIAL TOOLS";
       if(this.levelIndex>=2){
         const hiddenDone=this.hiddenCollected===this.hiddenTotal;
-        const checkpointsDone=this.levelIndex===2||this.levelIndex===3&&this.checkpointCount===3||this.levelIndex===4&&this.checkpointCount===4;
+        const checkpointsDone=this.levelIndex<=2||this.levelIndex===3&&this.checkpointCount===3||this.levelIndex===4&&this.checkpointCount===4;
         ui.inventoryObjective.textContent=complete&&hiddenDone&&checkpointsDone
           ?"ALL LEVEL OBJECTIVES COMPLETE — EXIT UNLOCKED"
-          :`OBJECTIVES — TOOLS ${this.toolCount}/4${this.levelIndex>=2?` • HIDDEN ${this.hiddenCollected}/${this.hiddenTotal}`:""}${this.levelIndex>=3?` • CHECKPOINTS ${this.checkpointCount}/${this.levelIndex===3?3:4}`:""}`;
+          :`OBJECTIVES — TOOLS ${this.toolCount}/4${this.levelIndex>=2?` • HIDDEN ${this.hiddenCollected}/${this.hiddenTotal}`:""} • CHECKPOINTS ${this.checkpointCount}/${this.levelIndex===0?2:this.levelIndex===1||this.levelIndex===2?3:this.levelIndex===3?3:4}`;
         ui.inventoryObjective.classList.toggle("complete",complete&&hiddenDone&&checkpointsDone);
       }
     }
@@ -704,11 +734,13 @@
         }
       }
       this.player.update(dt,this.platforms,levels[this.levelIndex].width,this.gates);
+      this.checkpoints.forEach(cp=>cp.update(dt));
       this.crystals.forEach(c=>c.update(dt));
       this.toolItems.forEach(t=>t.update(dt));
       this.rocks.forEach(r=>r.update(dt));
       this.gates.forEach(g=>g.update(dt));
       this.particles.forEach(p=>p.update(dt)); this.particles=this.particles.filter(p=>p.life>0);
+      if(this.checkpointMessageTime>0)this.checkpointMessageTime-=dt;
       for(const def of this.rockDefs) {
         def.t-=dt;
         if(def.warning<=0 && def.t<=1.35 && def.t>0){
@@ -736,12 +768,14 @@
           c.taken=true;this.collected++;this.score+=250;if(c.hidden)this.hiddenCollected++;
           this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();
         }
-        for(const cp of this.checkpoints){
-          if(!cp.active&&overlap(this.player,cp)){
-            cp.active=true;this.checkpointIndex=cp.index;this.checkpointCount++;
-            this.checkpointRespawn={x:cp.x,y:cp.y-42};
-            this.score+=300;this.burst(cp.x+13,cp.y+20,"#ffb13b",10);audio.win();
-          }
+      }
+      for(const cp of this.checkpoints){
+        if(!cp.active&&overlap(this.player,cp)){
+          cp.active=true;this.checkpointIndex=cp.index;this.checkpointCount++;
+          this.checkpointRespawn={x:cp.x,y:cp.y-42};
+          this.checkpointMessage=`CHECKPOINT ${cp.index+1} ACTIVATED — PROGRESS SAVED`;
+          this.checkpointMessageTime=2.8;this.updateCheckpointLabels();
+          this.score+=300;this.burst(cp.x+13,cp.y+20,"#ffb13b",10);audio.win();
         }
       }
       for(const t of this.toolItems){
@@ -781,7 +815,10 @@
       if(this.checkpointRespawn){
         this.player.x=this.checkpointRespawn.x;this.player.y=this.checkpointRespawn.y;
         this.player.vx=0;this.player.vy=0;this.player.invincible=1.5;
-        this.health=3;this.updateUI();this.burst(this.player.x+15,this.player.y+20,"#ffb13b",14);audio.death();
+        this.health=3;this.timer=Math.max(this.timer,30);this.updateUI();
+        this.checkpointMessage="CHECKPOINT RESTORE — PROGRESS KEPT";
+        this.checkpointMessageTime=2.4;
+        this.burst(this.player.x+15,this.player.y+20,"#ffb13b",14);audio.death();
         return;
       }
       this.message("dead");
@@ -815,6 +852,15 @@
       ctx.fillStyle="#f5ead7";ctx.font="900 15px Arial";ctx.fillText(text,W/2,H-43);
       ctx.restore();
       this.tutorialText="";
+    }
+    drawCheckpointMessage(){
+      if(this.checkpointMessageTime<=0||!this.checkpointMessage)return;
+      const alpha=Math.min(1,this.checkpointMessageTime*2);
+      ctx.save();ctx.globalAlpha=alpha;ctx.textAlign="center";
+      ctx.fillStyle="rgba(7,5,9,.92)";ctx.fillRect(W/2-230,104,460,46);
+      ctx.fillStyle="#ffb13b";ctx.fillRect(W/2-230,104,4,46);
+      ctx.fillStyle="#ffb13b";ctx.font="900 13px Arial";ctx.fillText(this.checkpointMessage,W/2,133);
+      ctx.restore();
     }
     drawExitWarning() {
       if(!this.exitLocked||this.state!=="playing")return;
@@ -918,6 +964,7 @@
       this.particles.forEach(p=>p.draw(ctx,this.cameraX));
       if(this.player)this.player.draw(ctx,this.cameraX);
       this.drawTutorial();
+      this.drawCheckpointMessage();
       this.drawExitWarning();
       this.drawVictory();
       ctx.fillStyle="#0b080d";
