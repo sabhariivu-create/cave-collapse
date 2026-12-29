@@ -52,13 +52,13 @@
   });
 
   const audio = {
-    context: null,
+    context: null, muted:false,
     init() {
       if (!this.context) this.context = new (window.AudioContext || window.webkitAudioContext)();
       if (this.context.state === "suspended") this.context.resume();
     },
     tone(freq, duration, type = "sine", volume = .06, slide = 0) {
-      if (!this.context) return;
+      if (!this.context || this.muted) return;
       const now = this.context.currentTime;
       const osc = this.context.createOscillator(), gain = this.context.createGain();
       osc.type = type; osc.frequency.setValueAtTime(freq, now);
@@ -72,7 +72,8 @@
     crystal() { this.tone(620,.12,"sine",.05,320); },
     rock() { this.tone(95,.18,"sawtooth",.08,-50); },
     death() { this.tone(180,.35,"sawtooth",.07,-130); },
-    win() { this.tone(420,.18,"sine",.06,180); setTimeout(() => this.tone(620,.22,"sine",.05,180),120); }
+    win() { this.tone(420,.18,"sine",.06,180); setTimeout(() => this.tone(620,.22,"sine",.05,180),120); },
+    toggle() { this.muted=!this.muted; return this.muted; }
   };
 
   class Player {
@@ -259,7 +260,20 @@
       this.state="menu"; this.levelIndex=0; this.score=0; this.best=Number(localStorage.getItem("g0164Best")||0);
       this.cameraX=0; this.time=0; this.rockTimer=0; this.particles=[];
       ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
-      document.getElementById("startButton").addEventListener("click",()=>{audio.init();this.start(0);});
+      document.getElementById("menuBestLabel").textContent=String(this.best).padStart(6,"0");
+      document.getElementById("startButton").addEventListener("click",()=>{audio.init();this.start(0,false,true);});
+      document.getElementById("instructionsButton").addEventListener("click",()=>this.showMenuView("instructionsView"));
+      document.getElementById("instructionsBack").addEventListener("click",()=>this.showMenuView("menuHome"));
+      document.getElementById("levelSelectButton").addEventListener("click",()=>this.showMenuView("levelView"));
+      document.getElementById("levelsBack").addEventListener("click",()=>this.showMenuView("menuHome"));
+      document.querySelectorAll("[data-level]").forEach(button=>button.addEventListener("click",()=>{
+        audio.init();this.start(Number(button.dataset.level),false,true);
+      }));
+      document.getElementById("soundButton").addEventListener("click",()=>{
+        audio.init();const muted=audio.toggle();
+        document.querySelector("#soundButton span").textContent=muted?"SOUND: OFF":"SOUND: ON";
+        if(!muted)audio.tone(520,.09,"sine",.04,100);
+      });
       document.getElementById("resumeButton").addEventListener("click",()=>this.togglePause());
       document.getElementById("restartPauseButton").addEventListener("click",()=>this.start(this.levelIndex,true));
       document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
@@ -270,10 +284,14 @@
     }
     menu() {
       this.state="menu"; input.reset(); ui.menu.classList.add("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
+      this.showMenuView("menuHome");
     }
-    start(index, resetLevel=false) {
+    showMenuView(id) {
+      document.querySelectorAll(".menu-view").forEach(view=>view.classList.toggle("menu-view--active",view.id===id));
+    }
+    start(index, resetLevel=false, resetScore=false) {
       audio.init(); this.levelIndex=index; this.state="playing";
-      if(index===0) { this.score=0; this.levelStartScore=0; }
+      if(index===0 || resetScore) { this.score=0; this.levelStartScore=0; }
       else if(resetLevel) this.score=this.levelStartScore;
       else this.levelStartScore=this.score;
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
@@ -309,6 +327,7 @@
       for(let i=0;i<count;i++)this.particles.push(new Particle(x,y,color));
     }
     update(dt) {
+      if(this.state==="menu"){this.time+=dt;return;}
       if(this.state!=="playing")return;
       this.time+=dt;
       this.player.update(dt,this.platforms);
@@ -372,8 +391,24 @@
       ctx.fillStyle="rgba(255,177,59,.035)";
       for(let i=0;i<18;i++){const x=(i*137-this.cameraX*.35)%W;ctx.fillRect(x,80+(i*83)%390,2+(i%3),2);}
       if(this.state==="menu") {
-        ctx.fillStyle="#f5ead7";ctx.font="900 54px Arial";ctx.textAlign="center";ctx.fillText("G0164",W/2,H/2-25);
-        ctx.fillStyle="#ffb13b";ctx.font="700 16px Arial";ctx.fillText("CAVE COLLAPSE // SYSTEM READY",W/2,H/2+15);return;
+        const pulse=.5+.5*Math.sin(this.time*2.2);
+        ctx.fillStyle=`rgba(255,177,59,${.025+pulse*.025})`;
+        ctx.fillRect(0,0,W,H);
+        ctx.fillStyle="#9070ff";
+        for(let i=0;i<18;i++){
+          const x=(i*137+this.time*11)%W;
+          const y=(i*83+this.time*19)%H;
+          ctx.globalAlpha=.12+(i%3)*.08;
+          ctx.fillRect(Math.round(x),Math.round(y),2+(i%2),2+(i%2));
+        }
+        ctx.globalAlpha=1;
+        ctx.fillStyle="rgba(255,177,59,.08)";
+        for(let i=0;i<6;i++){
+          const x=(i*191+this.time*28)%W;
+          const y=(i*97+this.time*44)%H;
+          ctx.fillRect(Math.round(x),Math.round(y),3,3);
+        }
+        return;
       }
       this.platforms.forEach(p=>p.draw(ctx,this.cameraX));
       this.crystals.forEach(c=>c.draw(ctx,this.cameraX));

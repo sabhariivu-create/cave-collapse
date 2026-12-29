@@ -24,16 +24,52 @@
     <section class="canvas-wrap" id="canvasWrap">
       <canvas id="gameCanvas" width="960" height="540" aria-label="G0164 Cave Collapse game canvas"></canvas>
 
-      <div class="screen screen--visible" id="menuScreen">
-        <div class="panel">
-          <span class="panel__code">G0164 // DESCENT PROTOCOL</span>
-          <h2>CAVE<br>COLLAPSE</h2>
-          <p>Escape the collapsing cavern. Collect crystals, avoid falling rock, and reach the exit before the cave closes in.</p>
-          <button class="primary" id="startButton">BEGIN DESCENT</button>
-          <div class="controls-note">
-            <span><b>MOVE</b> A / D or ARROWS</span>
-            <span><b>JUMP</b> W / SPACE / UP</span>
-            <span><b>PAUSE</b> ESC / P</span>
+      <div class="screen menu-screen screen--visible" id="menuScreen">
+        <div class="menu-atmosphere" aria-hidden="true">
+          <span class="ember ember--1"></span><span class="ember ember--2"></span>
+          <span class="ember ember--3"></span><span class="ember ember--4"></span>
+          <span class="ember ember--5"></span><span class="ember ember--6"></span>
+        </div>
+        <div class="survival-menu">
+          <div class="menu-brand">
+            <span class="menu-brand__code">G0164 // SURVIVAL DESCENT</span>
+            <h2><span>CAVE</span><b>COLLAPSE</b></h2>
+            <p>THE UNDERGROUND IS CLOSING IN</p>
+          </div>
+
+          <div class="menu-view menu-view--active" id="menuHome">
+            <button class="menu-button menu-button--primary" id="startButton"><span>PLAY</span><small>BEGIN DESCENT</small></button>
+            <button class="menu-button" id="instructionsButton"><span>INSTRUCTIONS</span><small>CONTROLS & SURVIVAL</small></button>
+            <button class="menu-button" id="levelSelectButton"><span>LEVEL SELECT</span><small>CHOOSE A DESCENT</small></button>
+            <button class="menu-button menu-button--sound" id="soundButton"><span>SOUND: ON</span><small>AUDIO SYSTEM</small></button>
+          </div>
+
+          <div class="menu-view" id="instructionsView">
+            <div class="menu-subhead"><span>FIELD MANUAL</span><b>INSTRUCTIONS</b></div>
+            <div class="instruction-grid">
+              <div><span class="key">A / D</span><p>Move left and right through the cavern.</p></div>
+              <div><span class="key">W / SPACE</span><p>Jump. Hold direction to cross gaps.</p></div>
+              <div><span class="key">ESC / P</span><p>Pause the descent and open the system menu.</p></div>
+              <div><span class="key">◇</span><p>Collect violet crystals for score bonuses.</p></div>
+              <div><span class="key">▲</span><p>Reach the glowing exit portal to clear the sector.</p></div>
+              <div><span class="key">ROCK</span><p>Avoid falling debris and unstable crumble platforms.</p></div>
+            </div>
+            <button class="menu-button menu-button--back" id="instructionsBack"><span>BACK</span><small>MAIN MENU</small></button>
+          </div>
+
+          <div class="menu-view" id="levelView">
+            <div class="menu-subhead"><span>DESCENT MAP</span><b>SELECT LEVEL</b></div>
+            <div class="level-grid">
+              <button class="level-card" data-level="0"><span>01</span><b>THE FIRST DESCENT</b><small>ENTRY CAVERN</small></button>
+              <button class="level-card" data-level="1"><span>02</span><b>SHATTERED BRIDGE</b><small>UNSTABLE ROUTE</small></button>
+              <button class="level-card" data-level="2"><span>03</span><b>THE BLACK CHASM</b><small>DEEP CAVE</small></button>
+            </div>
+            <button class="menu-button menu-button--back" id="levelsBack"><span>BACK</span><small>MAIN MENU</small></button>
+          </div>
+
+          <div class="menu-footer">
+            <span>CANVAS SURVIVAL ENGINE</span>
+            <span>BEST <b id="menuBestLabel">000000</b></span>
           </div>
         </div>
       </div>
