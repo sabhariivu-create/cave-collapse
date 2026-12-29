@@ -24,6 +24,30 @@
     <section class="canvas-wrap" id="canvasWrap">
       <canvas id="gameCanvas" width="960" height="540" aria-label="G0164 Cave Collapse game canvas"></canvas>
 
+      <div class="game-hud" id="gameHud" aria-live="polite">
+        <div class="hud-block hud-block--score">
+          <small>SCORE</small><b id="hudScore">000000</b>
+        </div>
+        <div class="hud-block hud-block--timer">
+          <small>DESCENT TIME</small><b id="hudTimer">03:00</b>
+        </div>
+        <div class="hud-block hud-block--health">
+          <small>HEALTH</small><span id="hudHealth" class="health-pips">♥ ♥ ♥</span>
+        </div>
+        <div class="hud-block hud-block--tools">
+          <small>COLLECTED TOOLS</small>
+          <span id="hudTools" class="tool-slots">
+            <i data-tool="rope">R</i><i data-tool="torch">T</i><i data-tool="compass">C</i>
+          </span>
+        </div>
+      </div>
+
+      <div class="hud-controls" id="hudControls">
+        <button id="hudPauseButton" aria-label="Pause game"><span>Ⅱ</span><small>PAUSE</small></button>
+        <button id="hudRestartButton" aria-label="Restart level"><span>↻</span><small>RESTART</small></button>
+        <button id="hudSoundButton" aria-label="Toggle sound"><span>♪</span><small>SOUND</small></button>
+      </div>
+
       <div class="screen menu-screen screen--visible" id="menuScreen">
         <div class="menu-atmosphere" aria-hidden="true">
           <span class="ember ember--1"></span><span class="ember ember--2"></span>

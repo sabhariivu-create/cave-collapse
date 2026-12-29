@@ -11,6 +11,11 @@
   const ui = {
     level: document.getElementById("levelLabel"), crystals: document.getElementById("crystalLabel"),
     score: document.getElementById("scoreLabel"), best: document.getElementById("bestLabel"),
+    hud: document.getElementById("gameHud"), hudControls: document.getElementById("hudControls"),
+    hudScore: document.getElementById("hudScore"), hudTimer: document.getElementById("hudTimer"),
+    hudHealth: document.getElementById("hudHealth"), hudTools: document.getElementById("hudTools"),
+    hudPause: document.getElementById("hudPauseButton"), hudRestart: document.getElementById("hudRestartButton"),
+    hudSound: document.getElementById("hudSoundButton"),
     menu: document.getElementById("menuScreen"), pause: document.getElementById("pauseScreen"),
     message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
     messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
@@ -309,11 +314,20 @@
       document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
       document.getElementById("messageMenuButton").addEventListener("click",()=>this.menu());
       ui.messageButton.addEventListener("click",()=>this.messageAction());
+      ui.hudPause.addEventListener("click",()=>this.togglePause());
+      ui.hudRestart.addEventListener("click",()=>this.start(this.levelIndex,true));
+      ui.hudSound.addEventListener("click",()=>{
+        audio.init();const muted=audio.toggle();
+        ui.hudSound.querySelector("small").textContent=muted?"MUTED":"SOUND";
+        ui.hudSound.querySelector("span").textContent=muted?"×":"♪";
+        if(!muted)audio.tone(520,.09,"sine",.04,100);
+      });
       document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.state==="playing")this.togglePause();});
       requestAnimationFrame(t=>this.loop(t));
     }
     menu() {
       this.state="menu"; input.reset(); ui.menu.classList.add("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
+      ui.hud.classList.remove("game-hud--visible");ui.hudControls.classList.remove("hud-controls--visible");
       this.showMenuView("menuHome");
     }
     showMenuView(id) {
@@ -328,12 +342,18 @@
       this.crystals=l.crystals.map(c=>new Crystal(...c)); this.rocks=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t}));
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
+      this.health=3; this.timer=180; this.tools={rope:false,torch:false,compass:false};
+      ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
+      ui.hudPause.querySelector("span").textContent="Ⅱ";
+      ui.hudPause.querySelector("small").textContent="PAUSE";
       ui.menu.classList.remove("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
       this.updateUI();
     }
     togglePause() {
       if(this.state==="playing"){this.state="paused";ui.pause.classList.add("screen--visible");input.reset();}
       else if(this.state==="paused"){this.state="playing";ui.pause.classList.remove("screen--visible");}
+      ui.hudPause.querySelector("span").textContent=this.state==="paused"?"▶":"Ⅱ";
+      ui.hudPause.querySelector("small").textContent=this.state==="paused"?"RESUME":"PAUSE";
     }
     message(type) {
       this.state=type==="won"?"won":"dead";
@@ -352,6 +372,18 @@
       ui.level.textContent="LEVEL "+(this.levelIndex+1)+" // "+levels[this.levelIndex].name;
       ui.crystals.textContent=`CRYSTALS ${this.collected}/${this.levelTotal}`;
       ui.score.textContent="SCORE "+String(this.score).padStart(6,"0");
+      if(ui.hudScore){ui.hudScore.textContent=String(this.score).padStart(6,"0");}
+      if(ui.hudTimer){
+        const seconds=Math.max(0,Math.ceil(this.timer));
+        ui.hudTimer.textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
+        ui.hudTimer.style.color=seconds<=30?"#e85d24":"#ffb13b";
+      }
+      if(ui.hudHealth){
+        ui.hudHealth.innerHTML=Array.from({length:3},(_,i)=>`<span class="${i<this.health?"":"empty"}">♥</span>`).join(" ");
+      }
+      if(ui.hudTools){
+        ui.hudTools.querySelectorAll("[data-tool]").forEach(slot=>slot.classList.toggle("collected",this.tools[slot.dataset.tool]));
+      }
     }
     burst(x,y,color,count=10) {
       for(let i=0;i<count;i++)this.particles.push(new Particle(x,y,color));
@@ -360,6 +392,8 @@
       if(this.state==="menu"){this.time+=dt;return;}
       if(this.state!=="playing")return;
       this.time+=dt;
+      this.timer-=dt;
+      if(this.timer<=0){this.timer=0;this.death();}
       this.player.update(dt,this.platforms,levels[this.levelIndex].width);
       this.platforms.forEach(p=>p.update(dt));
       this.crystals.forEach(c=>c.update(dt));
@@ -371,13 +405,23 @@
       }
       this.rocks=this.rocks.filter(r=>r.active&&r.y<H+100);
       for(const r of this.rocks) {
-        if(overlap(this.player,r)&&this.player.invincible<=0){this.player.invincible=.8;this.death();}
+        if(overlap(this.player,r)&&this.player.invincible<=0){
+          this.player.invincible=.8;this.health--;this.updateUI();
+          if(this.health<=0)this.death();
+          else this.burst(this.player.x+15,this.player.y+20,"#e85d24",12);
+        }
         if(r.y>H+80)r.active=false;
       }
       for(const c of this.crystals) {
-        if(!c.taken&&overlap(this.player,c)){c.taken=true;this.collected++;this.score+=250;this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();}
+        if(!c.taken&&overlap(this.player,c)){
+          c.taken=true;this.collected++;this.score+=250;
+          if(this.collected===1)this.tools.rope=true;
+          if(this.collected===3)this.tools.torch=true;
+          if(this.collected===5)this.tools.compass=true;
+          this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();
+        }
       }
-      if(this.player.y>H+120)this.death();
+      if(this.player.y>H+120){this.health=0;this.updateUI();this.death();}
       if(overlap(this.player,this.exit)) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
