@@ -115,6 +115,7 @@
               <div><span class="key">A / D</span><p>Move left and right through the cavern.</p></div>
               <div><span class="key">W / SPACE</span><p>Jump. Hold direction to cross gaps.</p></div>
               <div><span class="key">ESC / P</span><p>Pause the descent and open the system menu.</p></div>
+              <div><span class="key">E / ●</span><p>Interact with checkpoints and the exit portal.</p></div>
               <div><span class="key">◇</span><p>Collect violet crystals for score bonuses.</p></div>
               <div><span class="key">▲</span><p>Reach the glowing exit portal to clear the sector.</p></div>
               <div><span class="key">ROCK</span><p>Avoid falling debris and unstable crumble platforms.</p></div>
@@ -185,7 +186,10 @@
           <button class="touch-button" data-action="left" aria-label="Move left">◀</button>
           <button class="touch-button" data-action="right" aria-label="Move right">▶</button>
         </div>
-        <button class="touch-button touch-button--jump" data-action="jump" aria-label="Jump">▲</button>
+        <div class="touch-group touch-group--right">
+          <button class="touch-button touch-button--interact" data-action="interact" aria-label="Interact">●</button>
+          <button class="touch-button touch-button--jump" data-action="jump" aria-label="Jump">▲</button>
+        </div>
       </div>
     </section>
 

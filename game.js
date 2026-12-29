@@ -24,16 +24,17 @@
     message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
     messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
     messageButton: document.getElementById("messageButton"), objectiveSummary: document.getElementById("objectiveSummary"),
-    gameOverCheckpoint: document.getElementById("gameOverCheckpointButton"),
+    gameOverCheckpoint: document.getElementById("gameOverCheckpointButton"), canvasWrap: document.getElementById("canvasWrap"),
+    touchControls: document.getElementById("touchControls"),
     victory: document.getElementById("victoryScreen"), victoryTotalScore: document.getElementById("victoryTotalScore"),
     victoryLevelCount: document.getElementById("victoryLevelCount"), victoryToolCount: document.getElementById("victoryToolCount")
   };
 
   const input = {
-    left: false, right: false, jump: false, jumpPressed: false, sprint: false,
+    left: false, right: false, jump: false, jumpPressed: false, sprint: false, interactPressed:false,
     key(e, down) {
       const key = e.key.toLowerCase();
-      if (["arrowleft","arrowright","arrowup"," ","a","d","w","p","escape","shift"].includes(key)) e.preventDefault();
+      if (["arrowleft","arrowright","arrowup"," ","a","d","w","p","escape","shift","e"].includes(key)) e.preventDefault();
       if (key === "arrowleft" || key === "a") this.left = down;
       if (key === "arrowright" || key === "d") this.right = down;
       if (key === "arrowup" || key === "w" || key === " ") {
@@ -41,9 +42,10 @@
         this.jump = down;
       }
       if (key === "shift") this.sprint = down;
+      if (key === "e" && down) this.interactPressed=true;
       if (down && (key === "p" || key === "escape")) game.togglePause();
     },
-    reset() { this.left = this.right = this.jump = this.jumpPressed = this.sprint = false; }
+    reset() { this.left = this.right = this.jump = this.jumpPressed = this.sprint = this.interactPressed = false; }
   };
   window.addEventListener("keydown", e => input.key(e, true));
   window.addEventListener("keyup", e => input.key(e, false));
@@ -58,6 +60,7 @@
         if (down && !input.jump) input.jumpPressed = true;
         input.jump = down;
       }
+      if (action === "interact" && down) input.interactPressed=true;
     };
     button.addEventListener("pointerdown", e => { e.preventDefault(); button.setPointerCapture(e.pointerId); set(true); });
     button.addEventListener("pointerup", () => set(false));
@@ -606,6 +609,7 @@
       this.state="menu"; input.reset(); ui.menu.classList.add("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
       ui.victory.classList.remove("screen--visible");ui.victory.setAttribute("aria-hidden","true");
       ui.hud.classList.remove("game-hud--visible");ui.hudControls.classList.remove("hud-controls--visible");
+      ui.canvasWrap.classList.add("menu-mode");ui.touchControls.classList.remove("touch-controls--visible");
       this.toggleInventory(false);
       this.showMenuView("menuHome");
       audio.startMusic();
@@ -682,6 +686,7 @@
       this.health=3; this.timer=baseTimer*difficulty.timer;
       this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       this.exitLocked=false;
+      ui.canvasWrap.classList.remove("menu-mode");ui.touchControls.classList.add("touch-controls--visible");
       this.updateCheckpointLabels();
       this.toggleInventory(false);
       ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
@@ -823,6 +828,7 @@
     update(dt) {
       if(this.state==="menu"){this.time+=dt;return;}
       if(this.state!=="playing")return;
+      const interact=input.interactPressed;input.interactPressed=false;
       this.time+=dt;
       this.timer-=dt;
       if(this.timer<=0){this.timer=0;this.death();}
@@ -872,7 +878,7 @@
         }
       }
       for(const cp of this.checkpoints){
-        if(!cp.active&&overlap(this.player,cp)){
+        if(!cp.active&&overlap(this.player,cp)&&interact){
           cp.active=true;this.checkpointIndex=cp.index;this.checkpointCount++;
           this.checkpointRespawn={x:cp.x,y:cp.y-42};
           this.checkpointMessage=`CHECKPOINT ${cp.index+1} ACTIVATED — PROGRESS SAVED`;
@@ -905,7 +911,7 @@
       }else{
         this.exitLocked=false;
       }
-      if(overlap(this.player,this.exit) && this.toolCount===4 && (this.levelIndex<2||this.hiddenCollected===this.hiddenTotal) && (this.levelIndex!==3||this.checkpointCount===3) && (this.levelIndex!==4||this.checkpointCount===4)) {
+      if(interact&&overlap(this.player,this.exit) && this.toolCount===4 && (this.levelIndex<2||this.hiddenCollected===this.hiddenTotal) && (this.levelIndex!==3||this.checkpointCount===3) && (this.levelIndex!==4||this.checkpointCount===4)) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
         this.completeAndAdvance();
