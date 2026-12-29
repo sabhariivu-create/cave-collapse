@@ -190,14 +190,23 @@
   }
 
   class Platform {
-    constructor(x,y,w,h,type="stone") {
+    constructor(x,y,w,h,type="stone",motion=null) {
       this.x=x; this.y=y; this.w=w; this.h=h; this.type=type;
       this.breaking=false; this.timer=0; this.falling=false; this.vy=0;
+      this.baseX=x;this.baseY=y;this.motion=motion;this.motionTime=0;this.prevX=x;this.prevY=y;
     }
     step() {
       if (this.type==="crumble" && !this.breaking) { this.breaking=true; this.timer=.55; }
     }
     update(dt) {
+      this.prevX=this.x;this.prevY=this.y;
+      if(this.motion){
+        this.motionTime+=dt;
+        const phase=this.motion.phase||0;
+        const offset=Math.sin(this.motionTime*this.motion.speed+phase)*this.motion.range;
+        if(this.motion.axis==="x")this.x=this.baseX+offset;
+        else this.y=this.baseY+offset;
+      }
       if (this.breaking) {
         this.timer-=dt;
         if (this.timer<=0) { this.falling=true; this.breaking=false; }
@@ -207,6 +216,14 @@
     draw(c,camX) {
       if (this.falling && this.y>H+100) return;
       const x=this.x-camX, y=this.y;
+      if(this.motion){
+        c.fillStyle="rgba(144,112,255,.22)";
+        if(this.motion.axis==="x"){
+          c.fillRect(this.baseX-this.motion.range-camX,this.baseY+this.h/2,this.motion.range*2,2);
+        }else{
+          c.fillRect(this.baseX-camX+this.w/2,this.baseY-this.motion.range,2,this.motion.range*2);
+        }
+      }
       const base=this.type==="crumble"?"#68473b":"#382d35";
       c.fillStyle=base;c.fillRect(Math.round(x),Math.round(y),this.w,this.h);
       c.fillStyle=this.type==="crumble"?"#9b6850":"#65494d";
@@ -334,10 +351,13 @@
     },
     {
       name:"SHATTERED BRIDGE", width:2800, spawn:[60,400], exit:[2670,390],
-      platforms:[[0,470,390,90],[440,470,160,90],[650,420,130,140],[830,470,180,90],[1060,390,130,170],[1240,470,250,90],[1540,390,140,170],[1730,470,180,90],[1960,420,130,140],[2140,470,170,90],[2360,390,120,170],[2530,470,270,90],
-        [250,330,120,20,"crumble"],[500,300,120,20],[850,310,110,20,"crumble"],[1100,250,110,20],[1320,320,120,20,"crumble"],[1600,250,120,20],[1780,320,110,20,"crumble"],[2020,280,120,20],[2400,250,110,20,"crumble"]],
+      platforms:[[0,470,280,90],[330,470,140,90],[620,470,180,90],[850,410,100,150],[1000,470,150,90],[1200,420,130,140],[1380,470,170,90],[1600,390,110,170],[1760,470,150,90],[1960,420,130,140],[2140,470,130,90],[2320,390,120,170],[2490,470,310,90],
+        [490,390,100,20,"stone",{axis:"x",range:72,speed:1.15,phase:0}],[760,300,100,20,"stone",{axis:"y",range:55,speed:1.35,phase:1}],
+        [1110,300,100,20,"crumble"],[1360,260,100,20,"stone",{axis:"x",range:65,speed:1.25,phase:2}],
+        [1660,250,100,20,"stone",{axis:"y",range:45,speed:1.45,phase:0}],[1900,300,100,20,"crumble"],
+        [2200,280,100,20,"stone",{axis:"x",range:55,speed:1.3,phase:1}],[2420,240,100,20,"crumble"]],
       crystals:[[290,290],[540,260],[890,270],[1140,210],[1360,280],[1640,210],[1820,280],[2060,240],[2430,210],[2600,420]],
-      tools:[["270","420","rope"],["690","390","lantern"],["1110","220","gear"],["2020","250","map"]],
+      tools:[["180","420","rope"],["760","255","lantern"],["1360","220","gear"],["2200","240","map"]],
       rocks:[{x:470,t:.8},{x:870,t:1.4},{x:1260,t:.9},{x:1780,t:1.5},{x:2390,t:1.1}]
     },
     {
@@ -403,7 +423,9 @@
       this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t,warning:0}));
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
-      this.health=3; this.timer=180; this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
+      this.health=3; this.timer=index===0?180:index===1?150:120;
+      this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
+      this.exitLocked=false;
       ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
       ui.hudPause.querySelector("span").textContent="Ⅱ";
       ui.hudPause.querySelector("small").textContent="PAUSE";
@@ -427,7 +449,7 @@
         ui.messageText.textContent=this.levelIndex===0?"BEGINNER DESCENT COMPLETE":"SECTOR OBJECTIVES COMPLETE";
         ui.messageButton.textContent="NEXT LEVEL";audio.win();
         ui.objectiveSummary.classList.add("objective-summary--visible");
-        ui.objectiveSummary.innerHTML=this.levelIndex===0
+        ui.objectiveSummary.innerHTML=this.levelIndex<=2
           ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
           :`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`;
       }
@@ -470,8 +492,14 @@
       this.time+=dt;
       this.timer-=dt;
       if(this.timer<=0){this.timer=0;this.death();}
-      this.player.update(dt,this.platforms,levels[this.levelIndex].width);
       this.platforms.forEach(p=>p.update(dt));
+      for(const p of this.platforms){
+        const dx=p.x-p.prevX,dy=p.y-p.prevY;
+        if(this.player.onGround&&p.motion&&this.player.x+this.player.w>p.prevX&&this.player.x<p.prevX+p.w&&Math.abs(this.player.y+this.player.h-p.prevY)<7){
+          this.player.x+=dx;this.player.y+=dy;
+        }
+      }
+      this.player.update(dt,this.platforms,levels[this.levelIndex].width);
       this.crystals.forEach(c=>c.update(dt));
       this.toolItems.forEach(t=>t.update(dt));
       this.rocks.forEach(r=>r.update(dt));
@@ -511,10 +539,13 @@
         }
       }
       if(this.player.y>H+120){this.health=0;this.updateUI();this.death();}
-      if(overlap(this.player,this.exit) && this.levelIndex===0 && this.toolCount<4) {
+      if(overlap(this.player,this.exit) && this.toolCount<4) {
+        this.exitLocked=true;
         this.tutorialText="EXIT LOCKED — COLLECT ALL 4 TOOLS";
+      }else{
+        this.exitLocked=false;
       }
-      if(overlap(this.player,this.exit) && (this.levelIndex!==0 || this.toolCount===4)) {
+      if(overlap(this.player,this.exit) && this.toolCount===4) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
         this.message(this.levelIndex===levels.length-1?"complete":"level");
@@ -551,6 +582,14 @@
       ctx.fillStyle="#f5ead7";ctx.font="900 15px Arial";ctx.fillText(text,W/2,H-43);
       ctx.restore();
       this.tutorialText="";
+    }
+    drawExitWarning() {
+      if(!this.exitLocked||this.state!=="playing")return;
+      ctx.save();ctx.textAlign="center";
+      ctx.fillStyle="rgba(9,7,13,.9)";ctx.fillRect(W/2-210,H-78,420,48);
+      ctx.fillStyle="#e85d24";ctx.fillRect(W/2-210,H-78,4,48);
+      ctx.fillStyle="#e85d24";ctx.font="900 14px Arial";ctx.fillText("EXIT LOCKED — COLLECT ALL 4 TOOLS",W/2,H-49);
+      ctx.restore();
     }
     draw() {
       ctx.clearRect(0,0,W,H);
@@ -616,6 +655,7 @@
       this.particles.forEach(p=>p.draw(ctx,this.cameraX));
       if(this.player)this.player.draw(ctx,this.cameraX);
       this.drawTutorial();
+      this.drawExitWarning();
       ctx.fillStyle="#0b080d";
       for(let i=-1;i<14;i++){
         const x=Math.round(i*92-(this.cameraX*.7%92));
