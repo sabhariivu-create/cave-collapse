@@ -90,7 +90,7 @@
       this.spawnX=x; this.spawnY=y; this.invincible=0; this.anim=0;
       this.coyote=0; this.jumpBuffer=0;
     }
-    update(dt, platforms, worldWidth) {
+    update(dt, platforms, worldWidth, gates=[]) {
       this.anim+=dt;
       const accel=1500, max=input.sprint?360:270, friction=1800;
       if (input.jumpPressed) this.jumpBuffer=.12;
@@ -117,6 +117,12 @@
           if (this.vx>0) this.x=p.x-this.w; else this.x=p.x+p.w;
           this.vx=0;
         }
+        for(const g of gates){
+          if(!g.closed||!overlap(this,g))continue;
+          if(this.vx>0)this.x=g.x-this.w;
+          else if(this.vx<0)this.x=g.x+g.w;
+          this.vx=0;
+        }
       }
       this.y+=this.vy*dt; this.onGround=false;
       if(this.y<0){this.y=0;this.vy=Math.max(0,this.vy);}
@@ -127,6 +133,12 @@
             if (p.breaking) p.step();
           } else if (this.vy<0 && this.y-this.vy*dt>=p.y+p.h-8) {
             this.y=p.y+p.h; this.vy=0;
+          }
+          for(const g of gates){
+            if(!g.closed||!overlap(this,g))continue;
+            if(this.vy>=0)this.y=g.y-this.h;
+            else this.y=g.y+g.h;
+            this.vy=0;
           }
         }
       }
@@ -309,6 +321,42 @@
       c.fillStyle="#241d22";c.fillRect(-7,4,5,3);c.restore();
     }
 
+    class TimedGate {
+      constructor(x,y,h,openFor=2.2,closedFor=1.8,phase=0) {
+        this.x=x;this.y=y;this.w=18;this.h=h;this.openFor=openFor;this.closedFor=closedFor;
+        this.phase=phase;this.time=phase;this.closed=true;
+      }
+      update(dt){
+        this.time+=dt;
+        const cycle=this.openFor+this.closedFor;
+        const phase=this.time%cycle;
+        this.closed=phase>=this.openFor;
+        this.closing=!this.closed&&phase>this.openFor-.55;
+      }
+      draw(c,camX){
+        const x=Math.round(this.x-camX);
+        c.fillStyle=this.closed?"#8b3028":"#2d5960";
+        c.fillRect(x,this.y,this.w,this.h);
+        c.fillStyle=this.closed?"#e85d24":"#58c4bd";
+        for(let y=this.y+6;y<this.y+this.h;y+=18)c.fillRect(x+3,y,12,3);
+        if(this.closing)c.fillStyle=`rgba(255,177,59,${.35+.35*Math.sin(this.time*20)})`,c.fillRect(x-5,this.y-15,28,5);
+        c.fillStyle="#ffb13b";c.fillRect(x-4,this.y-8,26,4);
+        c.fillStyle=this.closed?"#e85d24":"#58c4bd";
+        c.fillRect(x-2,this.y-12,22,3);
+      }
+    }
+
+    class Checkpoint {
+      constructor(x,y,index) { this.x=x;this.y=y;this.w=26;this.h=54;this.index=index;this.active=false; }
+      draw(c,camX){
+        const x=Math.round(this.x-camX);
+        c.fillStyle="#6b5548";c.fillRect(x+10,this.y,5,this.h);
+        c.fillStyle=this.active?"#ffb13b":"#49383a";c.fillRect(x+15,this.y+5,24,15);
+        c.fillStyle=this.active?"#ffe6a3":"#776c68";c.fillRect(x+18,this.y+8,18,9);
+        c.fillStyle="#9070ff";c.fillRect(x+4,this.y+48,17,6);
+      }
+    }
+
     class CollapseWarning {
       constructor(x) { this.x=x;this.duration=1.35;this.time=this.duration;this.active=true; }
       update(dt){this.time-=dt;if(this.time<=0)this.active=false;}
@@ -379,6 +427,26 @@
         [520,175,true],[1090,150,true],[1690,140,true],[2360,150,true],[2870,180,true]],
       tools:[["180","420","rope"],["570","380","lantern"],["930","190","gear",true],["2080","210","map",true]],
       rocks:[{x:380,t:.55},{x:720,t:.85},{x:930,t:.45},{x:1310,t:.75},{x:1660,t:.55},{x:2080,t:.65},{x:2430,t:.48},{x:2820,t:.7}]
+    },
+    {
+      name:"THE LAST DESCENT", width:3800, spawn:[55,400], exit:[3670,390],
+      platforms:[[0,470,250,90],[300,470,150,90],[500,470,120,90],[670,430,90,130],[810,470,120,90],[980,390,90,170],[1120,470,130,90],[1300,420,90,140],[1440,470,120,90],[1610,390,90,170],[1750,470,120,90],[1920,410,90,150],[2060,470,120,90],[2230,380,90,180],[2370,470,120,90],[2540,400,90,160],[2680,470,130,90],[2860,430,90,130],[3000,470,130,90],[3180,390,90,170],[3320,470,120,90],[3490,420,90,140],[3630,470,170,90],
+        [270,330,70,20,"stone",{axis:"x",range:55,speed:1.45,phase:0}],[440,270,70,20,"crumble"],
+        [610,230,70,20,"stone",{axis:"y",range:42,speed:1.55,phase:1}],[790,300,70,20,"stone",{axis:"x",range:45,speed:1.6,phase:2}],
+        [940,220,70,20,"crumble"],[1090,270,70,20,"stone",{axis:"y",range:48,speed:1.65,phase:0}],
+        [1260,190,70,20,"stone",{axis:"x",range:50,speed:1.7,phase:1}],[1430,280,70,20,"crumble"],
+        [1580,230,70,20,"stone",{axis:"y",range:40,speed:1.75,phase:2}],[1740,180,70,20,"stone",{axis:"x",range:55,speed:1.8,phase:0}],
+        [1900,280,70,20,"crumble"],[2070,220,70,20,"stone",{axis:"y",range:45,speed:1.85,phase:1}],
+        [2240,170,70,20,"stone",{axis:"x",range:50,speed:1.9,phase:2}],[2400,290,70,20,"crumble"],
+        [2580,230,70,20,"stone",{axis:"y",range:42,speed:1.95,phase:0}],[2740,180,70,20,"stone",{axis:"x",range:55,speed:2,phase:1}],
+        [2910,270,70,20,"crumble"],[3070,210,70,20,"stone",{axis:"y",range:45,speed:2.05,phase:2}],
+        [3240,180,70,20,"stone",{axis:"x",range:48,speed:2.1,phase:0}],[3410,270,70,20,"crumble"]],
+      crystals:[[220,290],[410,250],[600,210],[770,270],[970,180],[1140,260],[1360,210],[1510,260],[1720,170],[1890,260],[2120,200],[2280,260],[2470,180],[2650,260],[2860,200],[3010,420],
+        [340,190,true],[730,180,true],[1210,150,true],[1800,140,true],[2440,170,true],[3100,160,true]],
+      tools:[["170","420","rope"],["680","390","lantern",true],["1320","180","gear",true],["2350","180","map",true]],
+      rocks:[{x:380,t:.45},{x:720,t:.65},{x:930,t:.38},{x:1310,t:.55},{x:1660,t:.42},{x:2080,t:.58},{x:2430,t:.38},{x:2820,t:.52},{x:3200,t:.45},{x:3520,t:.6}],
+      gates:[["1420",300,170,2.2,1.8,0],["2530",260,210,2.0,1.6,.8]],
+      checkpoints:[[930,410,0],[2070,410,1],[3180,340,2]]
     }
   ];
 
@@ -433,10 +501,13 @@
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
       this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2],t[3]||false));
       this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t,warning:0}));
+      this.gates=(l.gates||[]).map(g=>new TimedGate(...g));
+      this.checkpoints=(l.checkpoints||[]).map(c=>new Checkpoint(...c));
+      this.checkpointRespawn=null;this.checkpointIndex=-1;this.checkpointCount=0;
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
       this.hiddenTotal=this.crystals.filter(c=>c.hidden).length;this.hiddenCollected=0;
-      this.health=3; this.timer=index===0?180:index===1?150:120;
+      this.health=3; this.timer=index===0?180:index===1?150:index===2?120:105;
       this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       this.exitLocked=false;
       ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
@@ -462,7 +533,9 @@
         ui.messageText.textContent=this.levelIndex===0?"BEGINNER DESCENT COMPLETE":"SECTOR OBJECTIVES COMPLETE";
         ui.messageButton.textContent="NEXT LEVEL";audio.win();
         ui.objectiveSummary.classList.add("objective-summary--visible");
-        ui.objectiveSummary.innerHTML=this.levelIndex===2
+        ui.objectiveSummary.innerHTML=this.levelIndex===3
+          ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>HIDDEN COLLECTIBLES</span><b>${this.hiddenCollected}/${this.hiddenTotal} ✓</b></div><div><span>CHECKPOINTS</span><b>${this.checkpointCount}/3 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
+          :this.levelIndex===2
           ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>HIDDEN COLLECTIBLES</span><b>${this.hiddenCollected}/${this.hiddenTotal} ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
           :this.levelIndex<=1
           ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
@@ -514,10 +587,11 @@
           this.player.x+=dx;this.player.y+=dy;
         }
       }
-      this.player.update(dt,this.platforms,levels[this.levelIndex].width);
+      this.player.update(dt,this.platforms,levels[this.levelIndex].width,this.gates);
       this.crystals.forEach(c=>c.update(dt));
       this.toolItems.forEach(t=>t.update(dt));
       this.rocks.forEach(r=>r.update(dt));
+      this.gates.forEach(g=>g.update(dt));
       this.particles.forEach(p=>p.update(dt)); this.particles=this.particles.filter(p=>p.life>0);
       for(const def of this.rockDefs) {
         def.t-=dt;
@@ -546,6 +620,13 @@
           c.taken=true;this.collected++;this.score+=250;if(c.hidden)this.hiddenCollected++;
           this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();
         }
+        for(const cp of this.checkpoints){
+          if(!cp.active&&overlap(this.player,cp)){
+            cp.active=true;this.checkpointIndex=cp.index;this.checkpointCount++;
+            this.checkpointRespawn={x:cp.x,y:cp.y-42};
+            this.score+=300;this.burst(cp.x+13,cp.y+20,"#ffb13b",10);audio.win();
+          }
+        }
       }
       for(const t of this.toolItems){
         if(!t.taken&&overlap(this.player,t)){
@@ -554,15 +635,19 @@
         }
       }
       if(this.player.y>H+120){this.health=0;this.updateUI();this.death();}
-      if(overlap(this.player,this.exit) && (this.toolCount<4 || (this.levelIndex===2&&this.hiddenCollected<this.hiddenTotal))) {
+      const level4Done=this.levelIndex===3&&this.checkpointCount<3;
+      const level4Hidden=this.levelIndex===3&&this.hiddenCollected<this.hiddenTotal;
+      if(overlap(this.player,this.exit) && (this.toolCount<4 || (this.levelIndex>=2&&this.hiddenCollected<this.hiddenTotal) || level4Done)) {
         this.exitLocked=true;
-        this.tutorialText=this.levelIndex===2&&this.hiddenCollected<this.hiddenTotal
+        this.tutorialText=this.levelIndex===3&&level4Done
+          ?"EXIT LOCKED — ACTIVATE ALL CHECKPOINTS"
+          :this.levelIndex>=2&&this.hiddenCollected<this.hiddenTotal
           ?"EXIT LOCKED — FIND HIDDEN COLLECTIBLES"
           :"EXIT LOCKED — COLLECT ALL 4 TOOLS";
       }else{
         this.exitLocked=false;
       }
-      if(overlap(this.player,this.exit) && this.toolCount===4 && (this.levelIndex!==2||this.hiddenCollected===this.hiddenTotal)) {
+      if(overlap(this.player,this.exit) && this.toolCount===4 && (this.levelIndex<2||this.hiddenCollected===this.hiddenTotal) && (this.levelIndex!==3||this.checkpointCount===3)) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
         this.message(this.levelIndex===levels.length-1?"complete":"level");
@@ -573,7 +658,14 @@
       this.updateUI();
     }
     death() {
-      if(this.state==="playing")this.message("dead");
+      if(this.state!=="playing")return;
+      if(this.checkpointRespawn){
+        this.player.x=this.checkpointRespawn.x;this.player.y=this.checkpointRespawn.y;
+        this.player.vx=0;this.player.vy=0;this.player.invincible=1.5;
+        this.health=3;this.updateUI();this.burst(this.player.x+15,this.player.y+20,"#ffb13b",14);audio.death();
+        return;
+      }
+      this.message("dead");
     }
     drawTutorial() {
       if(this.levelIndex!==0 || this.state!=="playing")return;
@@ -606,7 +698,9 @@
       ctx.fillStyle="rgba(9,7,13,.9)";ctx.fillRect(W/2-210,H-78,420,48);
       ctx.fillStyle="#e85d24";ctx.fillRect(W/2-210,H-78,4,48);
       ctx.fillStyle="#e85d24";ctx.font="900 14px Arial";
-      const text=this.levelIndex===2&&this.hiddenCollected<this.hiddenTotal
+      const text=this.levelIndex===3&&this.checkpointCount<3
+        ?"EXIT LOCKED — ACTIVATE ALL CHECKPOINTS"
+        :this.levelIndex>=2&&this.hiddenCollected<this.hiddenTotal
         ?"EXIT LOCKED — FIND HIDDEN COLLECTIBLES"
         :"EXIT LOCKED — COLLECT ALL 4 TOOLS";
       ctx.fillText(text,W/2,H-49);
@@ -663,6 +757,8 @@
         return;
       }
       this.platforms.forEach(p=>p.draw(ctx,this.cameraX));
+      this.gates.forEach(g=>g.draw(ctx,this.cameraX));
+      this.checkpoints.forEach(cp=>cp.draw(ctx,this.cameraX));
       this.warnings.forEach(w=>w.draw(ctx,this.cameraX));
       this.toolItems.forEach(t=>t.draw(ctx,this.cameraX,Math.abs(this.player.x-t.x)<115));
       this.crystals.forEach(c=>c.draw(ctx,this.cameraX,Math.abs(this.player.x-c.x)<115));
