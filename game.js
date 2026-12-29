@@ -420,7 +420,7 @@
     }
 
     class CollapseWarning {
-      constructor(x) { this.x=x;this.duration=1.35;this.time=this.duration;this.active=true; }
+      constructor(x,duration=1.35) { this.x=x;this.duration=duration;this.time=this.duration;this.active=true; }
       update(dt){this.time-=dt;if(this.time<=0)this.active=false;}
       draw(c,camX){
         if(!this.active)return;
@@ -542,7 +542,8 @@
   class Game {
     constructor() {
       this.state="menu"; this.levelIndex=0; this.score=0; this.best=Number(localStorage.getItem("g0164Best")||0);
-      this.completedLevels=this.loadProgress();this.totalToolsCollected=0;this.levelStartToolCount=0;audio.loadPreferences();
+      this.completedLevels=this.loadProgress();this.totalToolsCollected=0;this.levelStartToolCount=0;
+      this.difficulty=this.loadDifficulty();audio.loadPreferences();
       this.cameraX=0; this.time=0; this.rockTimer=0; this.particles=[];
       ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
       document.getElementById("menuBestLabel").textContent=String(this.best).padStart(6,"0");
@@ -570,6 +571,15 @@
       document.getElementById("muteButton").addEventListener("click",()=>{audio.init();const muted=audio.toggle();document.getElementById("muteButton").textContent=muted?"UNMUTE ALL":"MUTE ALL";});
       document.getElementById("muteButton").textContent=audio.muted?"UNMUTE ALL":"MUTE ALL";
       document.querySelector("#soundButton span").textContent=audio.muted?"SOUND: OFF":"SOUND: ON";
+      document.querySelectorAll("[data-difficulty]").forEach(button=>{
+        button.classList.toggle("active",button.dataset.difficulty===this.difficulty);
+        button.addEventListener("click",()=>{
+          this.difficulty=button.dataset.difficulty;
+          localStorage.setItem("g0164Difficulty",this.difficulty);
+          document.querySelectorAll("[data-difficulty]").forEach(b=>b.classList.toggle("active",b===button));
+          audio.tone(520,.09,"sine",.04,100);
+        });
+      });
       document.getElementById("resumeButton").addEventListener("click",()=>this.togglePause());
       document.getElementById("restartPauseButton").addEventListener("click",()=>this.restartFromCheckpoint());
       document.getElementById("menuPauseButton").addEventListener("click",()=>this.menu());
@@ -611,6 +621,17 @@
       }catch{
         return [];
       }
+      loadDifficulty(){
+        const value=localStorage.getItem("g0164Difficulty");
+        return ["easy","normal","hard"].includes(value)?value:"normal";
+      }
+      difficultySettings(){
+        return this.difficulty==="easy"
+          ?{timer:1.25,frequency:1.35,warning:1.8,gateOpen:1.35,gateClosed:.82,initial:1.35}
+          :this.difficulty==="hard"
+          ?{timer:.82,frequency:.78,warning:1.05,gateOpen:.72,gateClosed:1.25,initial:.72}
+          :{timer:1,frequency:1,warning:1.35,gateOpen:1,gateClosed:1,initial:1};
+      }
     }
     saveProgress(){
       localStorage.setItem("g0164CompletedLevels",JSON.stringify(this.completedLevels));
@@ -644,15 +665,21 @@
       else { this.levelStartScore=this.score;this.levelStartToolCount=this.totalToolsCollected; }
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
       this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2],t[3]||false));
-      this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t,warning:0}));
-      this.gates=(l.gates||[]).map(g=>new TimedGate(...g));
+      const difficulty=this.difficultySettings();
+      this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t*difficulty.initial,warning:0}));
+      this.gates=(l.gates||[]).map(g=>{
+        const gate=new TimedGate(...g);
+        gate.openFor*=difficulty.gateOpen;gate.closedFor*=difficulty.gateClosed;
+        return gate;
+      });
       this.checkpoints=(l.checkpoints||[]).map(c=>new Checkpoint(...c));
       this.checkpointRespawn=null;this.checkpointIndex=-1;this.checkpointCount=0;this.victoryTime=0;
       this.checkpointMessage="";this.checkpointMessageTime=0;
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
       this.hiddenTotal=this.crystals.filter(c=>c.hidden).length;this.hiddenCollected=0;
-      this.health=3; this.timer=index===0?180:index===1?150:index===2?120:index===3?105:90;
+      const baseTimer=index===0?180:index===1?150:index===2?120:index===3?105:90;
+      this.health=3; this.timer=baseTimer*difficulty.timer;
       this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       this.exitLocked=false;
       this.updateCheckpointLabels();
@@ -815,13 +842,14 @@
       this.particles.forEach(p=>p.update(dt)); this.particles=this.particles.filter(p=>p.life>0);
       if(this.checkpointMessageTime>0)this.checkpointMessageTime-=dt;
       for(const def of this.rockDefs) {
+        const difficulty=this.difficultySettings();
         def.t-=dt;
-        if(def.warning<=0 && def.t<=1.35 && def.t>0){
-          def.warning=1.35;this.warnings.push(new CollapseWarning(def.x));
+        if(def.warning<=0 && def.t<=difficulty.warning && def.t>0){
+          def.warning=difficulty.warning;this.warnings.push(new CollapseWarning(def.x,difficulty.warning));
         }
         if(def.warning>0)def.warning-=dt;
         if(def.t<=0){
-          this.rocks.push(new Rock(def.x,-40));def.t=rand(2.2,4.2);def.warning=0;audio.rock();
+          this.rocks.push(new Rock(def.x,-40));def.t=rand(2.2,4.2)*difficulty.frequency;def.warning=0;audio.rock();
         }
       }
       this.warnings.forEach(w=>w.update(dt));this.warnings=this.warnings.filter(w=>w.active);
