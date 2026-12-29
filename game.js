@@ -289,6 +289,32 @@
       c.fillStyle="#9a745c";c.fillRect(-5,-8,5,3);c.fillRect(3,-5,4,3);
       c.fillStyle="#241d22";c.fillRect(-7,4,5,3);c.restore();
     }
+
+    class CollapseWarning {
+      constructor(x) { this.x=x;this.duration=1.35;this.time=this.duration;this.active=true; }
+      update(dt){this.time-=dt;if(this.time<=0)this.active=false;}
+      draw(c,camX){
+        if(!this.active)return;
+        const x=Math.round(this.x-camX), pulse=.55+.45*Math.sin(this.time*18);
+        c.save();
+        c.fillStyle=`rgba(232,93,36,${.18+pulse*.16})`;
+        c.fillRect(x-35,0,70,H);
+        c.fillStyle=`rgba(255,177,59,${.35+pulse*.35})`;
+        c.fillRect(x-2,0,4,92);
+        c.fillRect(x-18,86,36,4);
+        c.fillStyle="#ffb13b";
+        c.fillRect(x-25,10,50,3);c.fillRect(x-19,18,38,3);
+        c.fillStyle="#e85d24";
+        c.beginPath();c.moveTo(x-14,38);c.lineTo(x+14,38);c.lineTo(x,66);c.closePath();c.fill();
+        c.fillStyle="#09070d";c.fillRect(x-2,43,4,11);c.fillRect(x-2,57,4,5);
+        c.fillStyle="#f5ead7";
+        c.font="900 13px Arial";c.textAlign="center";c.fillText(Math.ceil(this.time).toString(),x,84);
+        c.fillStyle=`rgba(232,93,36,${.12+pulse*.15})`;
+        c.fillRect(x-37,H-18,74,18);
+        c.fillStyle="#e85d24";c.fillRect(x-2,H-24,4,24);
+        c.restore();
+      }
+    }
   }
 
   class Particle {
@@ -374,7 +400,7 @@
       else this.levelStartScore=this.score;
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
       this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2]));
-      this.rocks=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t}));
+      this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t,warning:0}));
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
       this.health=3; this.timer=180; this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
@@ -442,11 +468,20 @@
       this.particles.forEach(p=>p.update(dt)); this.particles=this.particles.filter(p=>p.life>0);
       for(const def of this.rockDefs) {
         def.t-=dt;
-        if(def.t<=0){this.rocks.push(new Rock(def.x,-40));def.t=rand(2.2,4.2);audio.rock();}
+        if(def.warning<=0 && def.t<=1.35 && def.t>0){
+          def.warning=1.35;this.warnings.push(new CollapseWarning(def.x));
+        }
+        if(def.warning>0)def.warning-=dt;
+        if(def.t<=0){
+          this.rocks.push(new Rock(def.x,-40));def.t=rand(2.2,4.2);def.warning=0;audio.rock();
+        }
       }
+      this.warnings.forEach(w=>w.update(dt));this.warnings=this.warnings.filter(w=>w.active);
       this.rocks=this.rocks.filter(r=>r.active&&r.y<H+100);
       for(const r of this.rocks) {
-        if(overlap(this.player,r)&&this.player.invincible<=0){
+        const rockHit={x:r.x+5,y:r.y+5,w:r.w-10,h:r.h-10};
+        const playerHit={x:this.player.x+5,y:this.player.y+4,w:this.player.w-10,h:this.player.h-7};
+        if(overlap(playerHit,rockHit)&&this.player.invincible<=0){
           this.player.invincible=.8;this.health--;this.updateUI();
           if(this.health<=0)this.death();
           else this.burst(this.player.x+15,this.player.y+20,"#e85d24",12);
@@ -530,6 +565,7 @@
         return;
       }
       this.platforms.forEach(p=>p.draw(ctx,this.cameraX));
+      this.warnings.forEach(w=>w.draw(ctx,this.cameraX));
       this.toolItems.forEach(t=>t.draw(ctx,this.cameraX));
       this.crystals.forEach(c=>c.draw(ctx,this.cameraX));
       this.rocks.forEach(r=>r.draw(ctx,this.cameraX));
