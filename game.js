@@ -250,10 +250,11 @@
   }
 
   class Crystal {
-    constructor(x,y) { this.x=x; this.y=y; this.w=24; this.h=30; this.taken=false; this.phase=rand(0,6); }
+    constructor(x,y,hidden=false) { this.x=x; this.y=y; this.w=24; this.h=30; this.taken=false; this.phase=rand(0,6);this.hidden=hidden; }
     update(dt) { this.phase+=dt*3; }
-    draw(c,camX) {
+    draw(c,camX,reveal=false) {
       if(this.taken)return;
+      if(this.hidden&&!reveal){c.globalAlpha=.08;c.fillStyle="#9070ff";c.fillRect(Math.round(this.x-camX+8),Math.round(this.y+8),8,8);c.globalAlpha=1;return;}
       const x=Math.round(this.x-camX+12),y=Math.round(this.y+15+Math.sin(this.phase)*5);
       c.save(); c.translate(x,y); c.rotate(Math.sin(this.phase)*.12);
       c.fillStyle="rgba(144,112,255,.10)";c.fillRect(-16,-18,32,36);
@@ -265,10 +266,11 @@
     }
 
     class Tool {
-      constructor(x,y,type) { this.x=x;this.y=y;this.w=30;this.h=30;this.type=type;this.taken=false;this.phase=rand(0,6); }
+      constructor(x,y,type,hidden=false) { this.x=x;this.y=y;this.w=30;this.h=30;this.type=type;this.taken=false;this.phase=rand(0,6);this.hidden=hidden; }
       update(dt){this.phase+=dt*3;}
-      draw(c,camX){
+      draw(c,camX,reveal=false){
         if(this.taken)return;
+        if(this.hidden&&!reveal){c.globalAlpha=.07;c.fillStyle="#ffb13b";c.fillRect(Math.round(this.x-camX+12),Math.round(this.y+12),6,6);c.globalAlpha=1;return;}
         const x=Math.round(this.x-camX+15),y=Math.round(this.y+15+Math.sin(this.phase)*4);
         c.save();c.translate(x,y);
         c.fillStyle="rgba(255,177,59,.09)";c.fillRect(-18,-18,36,36);
@@ -362,11 +364,21 @@
     },
     {
       name:"THE BLACK CHASM", width:3100, spawn:[55,400], exit:[2970,390],
-      platforms:[[0,470,300,90],[350,470,130,90],[530,410,110,150],[690,470,160,90],[900,390,120,170],[1070,470,170,90],[1290,410,100,150],[1440,470,150,90],[1640,370,120,190],[1810,470,190,90],[2050,400,110,160],[2210,470,140,90],[2400,380,120,180],[2570,470,170,90],[2790,400,120,160],[2960,470,140,90],
-        [180,330,100,20,"crumble"],[370,290,100,20],[560,250,100,20,"crumble"],[730,310,100,20],[930,220,100,20,"crumble"],[1100,300,100,20],[1320,250,100,20,"crumble"],[1470,300,100,20],[1680,210,100,20,"crumble"],[1850,300,100,20],[2080,240,100,20,"crumble"],[2240,300,100,20],[2430,220,100,20,"crumble"],[2610,300,100,20],[2820,240,100,20,"crumble"]],
-      crystals:[[220,290],[410,250],[600,210],[770,270],[970,180],[1140,260],[1360,210],[1510,260],[1720,170],[1890,260],[2120,200],[2280,260],[2470,180],[2650,260],[2860,200],[3010,420]],
-      tools:[["200","420","rope"],["570","380","lantern"],["930","190","gear"],["2080","210","map"]],
-      rocks:[{x:380,t:.7},{x:720,t:1.2},{x:930,t:.6},{x:1310,t:1.3},{x:1660,t:.8},{x:2080,t:1.1},{x:2430,t:.7},{x:2820,t:1.0}]
+      platforms:[[0,470,260,90],[310,470,130,90],[490,470,130,90],[670,430,90,130],[810,470,120,90],[980,390,90,170],[1120,470,120,90],[1290,410,90,150],[1430,470,130,90],[1610,370,90,190],[1750,470,130,90],[1930,400,90,160],[2070,470,120,90],[2240,380,90,180],[2380,470,120,90],[2550,400,90,160],[2690,470,110,90],[2850,410,90,150],[2960,470,140,90],
+        [180,330,80,20,"crumble"],[360,290,80,20,"stone",{axis:"x",range:45,speed:1.5,phase:0}],
+        [530,250,70,20,"stone",{axis:"y",range:35,speed:1.65,phase:1}],[700,310,70,20,"crumble"],
+        [850,220,70,20,"stone",{axis:"x",range:55,speed:1.7,phase:2}],[1010,270,70,20,"crumble"],
+        [1160,200,70,20,"stone",{axis:"y",range:40,speed:1.75,phase:0}],[1320,300,70,20,"crumble"],
+        [1480,240,70,20,"stone",{axis:"x",range:50,speed:1.8,phase:1}],[1640,190,70,20,"crumble"],
+        [1800,270,70,20,"stone",{axis:"y",range:42,speed:1.85,phase:2}],[1970,220,70,20,"crumble"],
+        [2130,280,70,20,"stone",{axis:"x",range:45,speed:1.9,phase:0}],[2290,210,70,20,"crumble"],
+        [2450,260,70,20,"stone",{axis:"y",range:38,speed:1.95,phase:1}],[2610,200,70,20,"crumble"],
+        [2760,280,70,20,"stone",{axis:"x",range:42,speed:2,phase:2}],[2920,230,70,20,"crumble"]],
+      crystals:[[220,290],[410,250],[600,210],[770,270],[970,180],[1140,260],[1360,210],[1510,260],[1720,170],[1890,260],[2120,200],[2280,260],[2470,180],[2650,260],[2860,200],[3010,420],
+        [330,190,false],[740,180,false],[1220,160,false],[1810,160,false],[2520,170,false],
+        [520,175,true],[1090,150,true],[1690,140,true],[2360,150,true],[2870,180,true]],
+      tools:[["180","420","rope"],["570","380","lantern"],["930","190","gear",true],["2080","210","map",true]],
+      rocks:[{x:380,t:.55},{x:720,t:.85},{x:930,t:.45},{x:1310,t:.75},{x:1660,t:.55},{x:2080,t:.65},{x:2430,t:.48},{x:2820,t:.7}]
     }
   ];
 
@@ -419,10 +431,11 @@
       else if(resetLevel) this.score=this.levelStartScore;
       else this.levelStartScore=this.score;
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
-      this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2]));
+      this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2],t[3]||false));
       this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t,warning:0}));
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
+      this.hiddenTotal=this.crystals.filter(c=>c.hidden).length;this.hiddenCollected=0;
       this.health=3; this.timer=index===0?180:index===1?150:120;
       this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       this.exitLocked=false;
@@ -449,7 +462,9 @@
         ui.messageText.textContent=this.levelIndex===0?"BEGINNER DESCENT COMPLETE":"SECTOR OBJECTIVES COMPLETE";
         ui.messageButton.textContent="NEXT LEVEL";audio.win();
         ui.objectiveSummary.classList.add("objective-summary--visible");
-        ui.objectiveSummary.innerHTML=this.levelIndex<=2
+        ui.objectiveSummary.innerHTML=this.levelIndex===2
+          ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>HIDDEN COLLECTIBLES</span><b>${this.hiddenCollected}/${this.hiddenTotal} ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
+          :this.levelIndex<=1
           ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
           :`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`;
       }
@@ -528,7 +543,7 @@
       }
       for(const c of this.crystals) {
         if(!c.taken&&overlap(this.player,c)){
-          c.taken=true;this.collected++;this.score+=250;
+          c.taken=true;this.collected++;this.score+=250;if(c.hidden)this.hiddenCollected++;
           this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();
         }
       }
@@ -539,13 +554,15 @@
         }
       }
       if(this.player.y>H+120){this.health=0;this.updateUI();this.death();}
-      if(overlap(this.player,this.exit) && this.toolCount<4) {
+      if(overlap(this.player,this.exit) && (this.toolCount<4 || (this.levelIndex===2&&this.hiddenCollected<this.hiddenTotal))) {
         this.exitLocked=true;
-        this.tutorialText="EXIT LOCKED — COLLECT ALL 4 TOOLS";
+        this.tutorialText=this.levelIndex===2&&this.hiddenCollected<this.hiddenTotal
+          ?"EXIT LOCKED — FIND HIDDEN COLLECTIBLES"
+          :"EXIT LOCKED — COLLECT ALL 4 TOOLS";
       }else{
         this.exitLocked=false;
       }
-      if(overlap(this.player,this.exit) && this.toolCount===4) {
+      if(overlap(this.player,this.exit) && this.toolCount===4 && (this.levelIndex!==2||this.hiddenCollected===this.hiddenTotal)) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
         this.message(this.levelIndex===levels.length-1?"complete":"level");
@@ -588,7 +605,11 @@
       ctx.save();ctx.textAlign="center";
       ctx.fillStyle="rgba(9,7,13,.9)";ctx.fillRect(W/2-210,H-78,420,48);
       ctx.fillStyle="#e85d24";ctx.fillRect(W/2-210,H-78,4,48);
-      ctx.fillStyle="#e85d24";ctx.font="900 14px Arial";ctx.fillText("EXIT LOCKED — COLLECT ALL 4 TOOLS",W/2,H-49);
+      ctx.fillStyle="#e85d24";ctx.font="900 14px Arial";
+      const text=this.levelIndex===2&&this.hiddenCollected<this.hiddenTotal
+        ?"EXIT LOCKED — FIND HIDDEN COLLECTIBLES"
+        :"EXIT LOCKED — COLLECT ALL 4 TOOLS";
+      ctx.fillText(text,W/2,H-49);
       ctx.restore();
     }
     draw() {
@@ -643,8 +664,8 @@
       }
       this.platforms.forEach(p=>p.draw(ctx,this.cameraX));
       this.warnings.forEach(w=>w.draw(ctx,this.cameraX));
-      this.toolItems.forEach(t=>t.draw(ctx,this.cameraX));
-      this.crystals.forEach(c=>c.draw(ctx,this.cameraX));
+      this.toolItems.forEach(t=>t.draw(ctx,this.cameraX,Math.abs(this.player.x-t.x)<115));
+      this.crystals.forEach(c=>c.draw(ctx,this.cameraX,Math.abs(this.player.x-c.x)<115));
       this.rocks.forEach(r=>r.draw(ctx,this.cameraX));
       const ex=Math.round(this.exit.x-this.cameraX);
       ctx.fillStyle="#3a2538";ctx.fillRect(ex,this.exit.y,50,80);
