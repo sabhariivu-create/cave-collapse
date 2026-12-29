@@ -18,19 +18,20 @@
   };
 
   const input = {
-    left: false, right: false, jump: false, jumpPressed: false,
+    left: false, right: false, jump: false, jumpPressed: false, sprint: false,
     key(e, down) {
       const key = e.key.toLowerCase();
-      if (["arrowleft","arrowright","arrowup"," ","a","d","w","p","escape"].includes(key)) e.preventDefault();
+      if (["arrowleft","arrowright","arrowup"," ","a","d","w","p","escape","shift"].includes(key)) e.preventDefault();
       if (key === "arrowleft" || key === "a") this.left = down;
       if (key === "arrowright" || key === "d") this.right = down;
       if (key === "arrowup" || key === "w" || key === " ") {
         if (down && !this.jump) this.jumpPressed = true;
         this.jump = down;
       }
+      if (key === "shift") this.sprint = down;
       if (down && (key === "p" || key === "escape")) game.togglePause();
     },
-    reset() { this.left = this.right = this.jump = this.jumpPressed = false; }
+    reset() { this.left = this.right = this.jump = this.jumpPressed = this.sprint = false; }
   };
   window.addEventListener("keydown", e => input.key(e, true));
   window.addEventListener("keyup", e => input.key(e, false));
@@ -81,10 +82,16 @@
       this.x=x; this.y=y; this.w=30; this.h=42;
       this.vx=0; this.vy=0; this.onGround=false; this.facing=1;
       this.spawnX=x; this.spawnY=y; this.invincible=0; this.anim=0;
+      this.coyote=0; this.jumpBuffer=0;
     }
-    update(dt, platforms) {
+    update(dt, platforms, worldWidth) {
       this.anim+=dt;
-      const accel=1500, max=270, friction=1600;
+      const accel=1500, max=input.sprint?360:270, friction=1800;
+      if (input.jumpPressed) this.jumpBuffer=.12;
+      input.jumpPressed=false;
+      this.jumpBuffer=Math.max(0,this.jumpBuffer-dt);
+      if (this.onGround) this.coyote=.1;
+      else this.coyote=Math.max(0,this.coyote-dt);
       if (input.left) { this.vx-=accel*dt; this.facing=-1; }
       if (input.right) { this.vx+=accel*dt; this.facing=1; }
       if (!input.left && !input.right) {
@@ -92,12 +99,13 @@
         else this.vx-=Math.sign(this.vx)*friction*dt;
       }
       this.vx=clamp(this.vx,-max,max);
-      if (input.jumpPressed && this.onGround) {
+      if (this.jumpBuffer>0 && this.coyote>0) {
         this.vy=-545; this.onGround=false; audio.jump();
+        this.coyote=0; this.jumpBuffer=0;
       }
-      input.jumpPressed=false;
       this.vy=Math.min(760,this.vy+1150*dt);
       this.x+=this.vx*dt;
+      this.x=clamp(this.x,0,worldWidth-this.w);
       for (const p of platforms) {
         if (overlap(this,p) && this.vx!==0) {
           if (this.vx>0) this.x=p.x-this.w; else this.x=p.x+p.w;
@@ -105,6 +113,7 @@
         }
       }
       this.y+=this.vy*dt; this.onGround=false;
+      if(this.y<0){this.y=0;this.vy=Math.max(0,this.vy);}
       for (const p of platforms) {
         if (overlap(this,p)) {
           if (this.vy>=0 && this.y+this.h-this.vy*dt<=p.y+8) {
@@ -119,8 +128,14 @@
     }
     draw(c, camX) {
       const x=Math.round(this.x-camX), y=Math.round(this.y);
-      const walk=this.onGround&&Math.abs(this.vx)>20?Math.floor(this.anim*10)%2:0;
-      const bob=walk?1:0;
+      const speed=Math.abs(this.vx);
+      const run=this.onGround&&speed>155;
+      const walking=this.onGround&&speed>20;
+      const phase=Math.floor(this.anim*(run?13:7))%4;
+      const bob=walking?(phase===0||phase===2?1:0):0;
+      const air=this.vy< -35?"jump":this.vy>70?"fall":"float";
+      const stride=walking?(phase===0||phase===2?5:-5):0;
+      const armSwing=walking?(phase===0||phase===2?5:-5):0;
       c.save(); c.translate(x+this.w/2,y+bob);
       c.scale(this.facing,1);
       c.fillStyle="rgba(255,177,59,.12)";
@@ -144,9 +159,24 @@
       c.fillStyle="#9070ff";
       c.fillRect(-5,15,8,8); c.fillRect(-3,17,4,4);
       c.fillStyle="#ad8c77";
-      c.fillRect(-11,32,7,10); c.fillRect(4,32,7,10);
-      c.fillStyle="#201722";
-      c.fillRect(-13,40,9,3); c.fillRect(4,40,9,3);
+      if(air==="jump"){
+        c.fillRect(-17,8,5,12);c.fillRect(12,8,5,12);
+      }else if(air==="fall"){
+        c.fillRect(-18,14,5,13);c.fillRect(13,14,5,13);
+      }else{
+        c.fillRect(-17-armSwing,15,5,13);c.fillRect(12+armSwing,15,5,13);
+      }
+      c.fillStyle="#ad8c77";
+      if(air==="jump"){
+        c.fillRect(-11,31,7,8);c.fillRect(4,28,7,8);
+        c.fillStyle="#201722";c.fillRect(-13,37,9,3);c.fillRect(5,34,9,3);
+      }else if(air==="fall"){
+        c.fillRect(-11,31,7,10);c.fillRect(4,31,7,10);
+        c.fillStyle="#201722";c.fillRect(-13,39,9,3);c.fillRect(4,39,9,3);
+      }else{
+        c.fillRect(-11+stride,32,7,10);c.fillRect(4-stride,32,7,10);
+        c.fillStyle="#201722";c.fillRect(-13+stride,40,9,3);c.fillRect(4-stride,40,9,3);
+      }
       c.fillStyle="#ffb13b";
       c.fillRect(13,7,5,5); c.fillRect(17,9,3,3);
       c.restore();
@@ -330,7 +360,7 @@
       if(this.state==="menu"){this.time+=dt;return;}
       if(this.state!=="playing")return;
       this.time+=dt;
-      this.player.update(dt,this.platforms);
+      this.player.update(dt,this.platforms,levels[this.levelIndex].width);
       this.platforms.forEach(p=>p.update(dt));
       this.crystals.forEach(c=>c.update(dt));
       this.rocks.forEach(r=>r.update(dt));
@@ -353,7 +383,8 @@
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
         this.message(this.levelIndex===levels.length-1?"complete":"level");
       }
-      const target=clamp(this.player.x-W*.38,0,levels[this.levelIndex].width-W);
+      const lookahead=clamp(this.player.vx*.28,-90,90);
+      const target=clamp(this.player.x-W*.38+lookahead,0,levels[this.levelIndex].width-W);
       this.cameraX+=(target-this.cameraX)*Math.min(1,dt*5);
       this.updateUI();
     }
