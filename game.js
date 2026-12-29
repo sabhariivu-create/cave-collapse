@@ -20,7 +20,7 @@
     menu: document.getElementById("menuScreen"), pause: document.getElementById("pauseScreen"),
     message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
     messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
-    messageButton: document.getElementById("messageButton")
+    messageButton: document.getElementById("messageButton"), objectiveSummary: document.getElementById("objectiveSummary")
   };
 
   const input = {
@@ -327,10 +327,10 @@
     {
       name:"THE FIRST DESCENT", width:2500, spawn:[70,400], exit:[2380,390],
       platforms:[[0,470,520,90],[570,430,220,130],[850,470,320,90],[1200,410,180,150],[1430,470,280,90],[1770,410,160,150],[1980,470,520,90],
-        [330,350,130,20],[690,310,120,20,"crumble"],[970,330,130,20],[1260,280,130,20],[1530,350,120,20,"crumble"],[1810,295,120,20]],
+        [330,350,130,20],[690,310,120,20],[970,330,130,20],[1260,280,130,20],[1530,350,120,20],[1810,295,120,20]],
       crystals:[[370,310],[720,270],[1010,290],[1300,240],[1570,310],[1840,255],[2160,415]],
       tools:[["270","420","rope"],["620","400","lantern"],["1260","250","gear"],["1810","265","map"]],
-      rocks:[{x:890,t:1.2},{x:1320,t:2.1},{x:2070,t:1.7}]
+      rocks:[]
     },
     {
       name:"SHATTERED BRIDGE", width:2800, spawn:[60,400], exit:[2670,390],
@@ -419,8 +419,18 @@
     message(type) {
       this.state=type==="won"?"won":"dead";
       ui.message.classList.add("screen--visible");
+      ui.objectiveSummary.classList.remove("objective-summary--visible");
+      ui.objectiveSummary.innerHTML="";
       if(type==="dead"){ui.messageCode.textContent="RUN ENDED";ui.messageTitle.textContent="CAVE IN";ui.messageText.textContent="The cave claimed another explorer.";ui.messageButton.textContent="TRY AGAIN";audio.death();}
-      else if(type==="level"){ui.messageCode.textContent="SECTOR CLEARED";ui.messageTitle.textContent="DESCENT DEEPENS";ui.messageText.textContent=`${this.collected}/${this.levelTotal} crystals recovered. Score ${this.score}.`;ui.messageButton.textContent="NEXT LEVEL";audio.win();}
+      else if(type==="level"){
+        ui.messageCode.textContent="SECTOR CLEARED";ui.messageTitle.textContent="DESCENT DEEPENS";
+        ui.messageText.textContent=this.levelIndex===0?"BEGINNER DESCENT COMPLETE":"SECTOR OBJECTIVES COMPLETE";
+        ui.messageButton.textContent="NEXT LEVEL";audio.win();
+        ui.objectiveSummary.classList.add("objective-summary--visible");
+        ui.objectiveSummary.innerHTML=this.levelIndex===0
+          ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
+          :`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`;
+      }
       else {ui.messageCode.textContent="PROTOCOL COMPLETE";ui.messageTitle.textContent="ESCAPED";ui.messageText.textContent=`All caverns cleared. Final score ${this.score}.`;ui.messageButton.textContent="PLAY AGAIN";audio.win();}
       this.messageActionType=type;
     }
@@ -501,7 +511,10 @@
         }
       }
       if(this.player.y>H+120){this.health=0;this.updateUI();this.death();}
-      if(overlap(this.player,this.exit)) {
+      if(overlap(this.player,this.exit) && this.levelIndex===0 && this.toolCount<4) {
+        this.tutorialText="EXIT LOCKED — COLLECT ALL 4 TOOLS";
+      }
+      if(overlap(this.player,this.exit) && (this.levelIndex!==0 || this.toolCount===4)) {
         this.score+=Math.max(0,1000-Math.floor(this.time*10))+this.collected*100;
         this.best=Math.max(this.best,this.score);localStorage.setItem("g0164Best",this.best);ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
         this.message(this.levelIndex===levels.length-1?"complete":"level");
@@ -513,6 +526,31 @@
     }
     death() {
       if(this.state==="playing")this.message("dead");
+    }
+    drawTutorial() {
+      if(this.levelIndex!==0 || this.state!=="playing")return;
+      const x=this.player.x;
+      let text=this.tutorialText||"";
+      if(!text){
+        if(x<180)text="A / D OR ← → — MOVE";
+        else if(x<240)text="SPACE / W / ↑ — JUMP";
+        else if(x<350)text="TOUCH THE GLOWING ROPE — COLLECT";
+        else if(x<500)text="JUMP OVER THE GAP — USE SPACE";
+        else if(x<650)text="TOUCH THE LANTERN — COLLECT";
+        else if(x<950)text="FOLLOW THE SIMPLE PATH";
+        else if(x<1100)text="JUMP OVER THE NEXT GAP";
+        else if(x<1300)text="TOUCH THE CLIMBING GEAR — COLLECT";
+        else if(x<1750)text="KEEP MOVING — EXIT AHEAD";
+        else if(x<1840)text="TOUCH THE CAVE MAP — COLLECT";
+        else if(x<2200)text="ALL TOOLS FOUND — REACH THE EXIT";
+        else text="REACH THE GLOWING EXIT";
+      }
+      ctx.save();ctx.textAlign="center";
+      ctx.fillStyle="rgba(7,5,9,.82)";ctx.fillRect(W/2-220,H-70,440,42);
+      ctx.fillStyle="#ffb13b";ctx.fillRect(W/2-220,H-70,4,42);
+      ctx.fillStyle="#f5ead7";ctx.font="900 15px Arial";ctx.fillText(text,W/2,H-43);
+      ctx.restore();
+      this.tutorialText="";
     }
     draw() {
       ctx.clearRect(0,0,W,H);
@@ -577,6 +615,7 @@
       ctx.fillStyle="#ffb13b";ctx.fillRect(ex+21,this.exit.y+31,8,8);
       this.particles.forEach(p=>p.draw(ctx,this.cameraX));
       if(this.player)this.player.draw(ctx,this.cameraX);
+      this.drawTutorial();
       ctx.fillStyle="#0b080d";
       for(let i=-1;i<14;i++){
         const x=Math.round(i*92-(this.cameraX*.7%92));

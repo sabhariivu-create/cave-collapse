@@ -249,6 +249,10 @@ canvas {
 .panel--compact h2 { font-size: clamp(2.2rem, 7vw, 4.2rem); }
 .panel p { max-width: 46ch; color: var(--muted); line-height: 1.55; }
 .panel--compact p { margin-inline: auto; }
+.objective-summary { display:none; margin:12px auto; padding:8px 12px; border-top:1px solid rgba(245,234,215,.12); border-bottom:1px solid rgba(245,234,215,.12); text-align:left; }
+.objective-summary--visible { display:block; }
+.objective-summary div { display:flex; justify-content:space-between; gap:16px; padding:4px 0; color:#97898a; font-size:.62rem; letter-spacing:.08em; }
+.objective-summary b { color:var(--amber); }
 
 .primary, .secondary {
   display: block;
