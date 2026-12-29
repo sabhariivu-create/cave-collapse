@@ -24,7 +24,9 @@
     message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
     messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
     messageButton: document.getElementById("messageButton"), objectiveSummary: document.getElementById("objectiveSummary"),
-    gameOverCheckpoint: document.getElementById("gameOverCheckpointButton")
+    gameOverCheckpoint: document.getElementById("gameOverCheckpointButton"),
+    victory: document.getElementById("victoryScreen"), victoryTotalScore: document.getElementById("victoryTotalScore"),
+    victoryLevelCount: document.getElementById("victoryLevelCount"), victoryToolCount: document.getElementById("victoryToolCount")
   };
 
   const input = {
@@ -259,7 +261,7 @@
       if(this.state==="victory"){
         this.victoryTime+=dt;
         this.particles.forEach(p=>p.update(dt));this.particles=this.particles.filter(p=>p.life>0);
-        if(this.victoryTime>4.5)this.message("complete");
+        if(this.victoryTime>4.5)this.showVictoryScreen();
         return;
       }
       this.prevX=this.x;this.prevY=this.y;
@@ -540,7 +542,7 @@
   class Game {
     constructor() {
       this.state="menu"; this.levelIndex=0; this.score=0; this.best=Number(localStorage.getItem("g0164Best")||0);
-      this.completedLevels=this.loadProgress();audio.loadPreferences();
+      this.completedLevels=this.loadProgress();this.totalToolsCollected=0;this.levelStartToolCount=0;audio.loadPreferences();
       this.cameraX=0; this.time=0; this.rockTimer=0; this.particles=[];
       ui.best.textContent="BEST "+String(this.best).padStart(6,"0");
       document.getElementById("menuBestLabel").textContent=String(this.best).padStart(6,"0");
@@ -584,12 +586,15 @@
       });
       ui.hudInventory.addEventListener("click",()=>this.toggleInventory());
       ui.inventoryClose.addEventListener("click",()=>this.toggleInventory(false));
+      document.getElementById("victoryPlayAgainButton").addEventListener("click",()=>this.start(0,false,true));
+      document.getElementById("victoryMenuButton").addEventListener("click",()=>this.menu());
       document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.state==="playing")this.togglePause();});
       window.addEventListener("pointerdown",()=>{audio.init();audio.startMusic();},{once:true});
       requestAnimationFrame(t=>this.loop(t));
     }
     menu() {
       this.state="menu"; input.reset(); ui.menu.classList.add("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
+      ui.victory.classList.remove("screen--visible");ui.victory.setAttribute("aria-hidden","true");
       ui.hud.classList.remove("game-hud--visible");ui.hudControls.classList.remove("hud-controls--visible");
       this.toggleInventory(false);
       this.showMenuView("menuHome");
@@ -634,9 +639,9 @@
     start(index, resetLevel=false, resetScore=false) {
       audio.init(); this.levelIndex=index; this.state="playing";
       audio.startMusic();
-      if(index===0 || resetScore) { this.score=0; this.levelStartScore=0; }
-      else if(resetLevel) this.score=this.levelStartScore;
-      else this.levelStartScore=this.score;
+      if(index===0 || resetScore) { this.score=0; this.levelStartScore=0;this.totalToolsCollected=0;this.levelStartToolCount=0; }
+      else if(resetLevel) { this.score=this.levelStartScore;this.totalToolsCollected=this.levelStartToolCount; }
+      else { this.levelStartScore=this.score;this.levelStartToolCount=this.totalToolsCollected; }
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
       this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2],t[3]||false));
       this.rocks=[]; this.warnings=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t,warning:0}));
@@ -656,6 +661,7 @@
       ui.hudPause.querySelector("span").textContent="Ⅱ";
       ui.hudPause.querySelector("small").textContent="PAUSE";
       ui.menu.classList.remove("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
+      ui.victory.classList.remove("screen--visible");ui.victory.setAttribute("aria-hidden","true");
       this.updateUI();
     }
     togglePause() {
@@ -848,7 +854,9 @@
       }
       for(const t of this.toolItems){
         if(!t.taken&&overlap(this.player,t)){
+          const newTool=!this.tools[t.type];
           t.taken=true;this.tools[t.type]=true;this.toolCount=Object.values(this.tools).filter(Boolean).length;
+          if(newTool)this.totalToolsCollected++;
           this.player.collectTime=.22;
           this.score+=500;this.burst(t.x+15,t.y+15,"#ffb13b",12);audio.crystal();this.updateUI();
         }
@@ -886,6 +894,13 @@
     startVictory(){
       this.state="victory";this.victoryTime=0;ui.message.classList.remove("screen--visible");
       for(let i=0;i<80;i++)this.particles.push(new Particle(W/2,H/2,i%2?"#ffb13b":"#9070ff"));
+      audio.win();
+    }
+    showVictoryScreen(){
+      this.state="victory";ui.victory.classList.add("screen--visible");ui.victory.setAttribute("aria-hidden","false");
+      ui.victoryTotalScore.textContent=String(this.score).padStart(6,"0");
+      ui.victoryLevelCount.textContent=`${this.completedLevels.length} / 5`;
+      ui.victoryToolCount.textContent=`${this.totalToolsCollected} / 20`;
       audio.win();
     }
     drawTutorial() {
