@@ -156,12 +156,12 @@
           if (this.vx>0) this.x=p.x-this.w; else this.x=p.x+p.w;
           this.vx=0;
         }
-        for(const g of gates){
-          if(!g.closed||!overlap(this,g))continue;
-          if(this.vx>0)this.x=g.x-this.w;
-          else if(this.vx<0)this.x=g.x+g.w;
-          this.vx=0;
-        }
+      }
+      for(const g of gates){
+        if(!g.closed||!overlap(this,g))continue;
+        if(this.vx>0)this.x=g.x-this.w;
+        else if(this.vx<0)this.x=g.x+g.w;
+        this.vx=0;
       }
       this.y+=this.vy*dt; this.onGround=false;
       if(this.y<0){this.y=0;this.vy=Math.max(0,this.vy);}
@@ -174,13 +174,13 @@
             this.y=p.y+p.h; this.vy=0;
           }
           if(this.onGround&&!this.wasOnGround)this.landTime=.18;
-          for(const g of gates){
-            if(!g.closed||!overlap(this,g))continue;
-            if(this.vy>=0)this.y=g.y-this.h;
-            else this.y=g.y+g.h;
-            this.vy=0;
-          }
         }
+      }
+      for(const g of gates){
+        if(!g.closed||!overlap(this,g))continue;
+        if(this.vy>=0)this.y=g.y-this.h;
+        else this.y=g.y+g.h;
+        this.vy=0;
       }
       this.landTime=Math.max(0,this.landTime-dt);
       this.collectTime=Math.max(0,this.collectTime-dt);
@@ -261,12 +261,6 @@
       if (this.type==="crumble" && !this.breaking) { this.breaking=true; this.timer=.55; }
     }
     update(dt) {
-      if(this.state==="victory"){
-        this.victoryTime+=dt;
-        this.particles.forEach(p=>p.update(dt));this.particles=this.particles.filter(p=>p.life>0);
-        if(this.victoryTime>4.5)this.showVictoryScreen();
-        return;
-      }
       this.prevX=this.x;this.prevY=this.y;
       if(this.motion){
         this.motionTime+=dt;
@@ -333,6 +327,7 @@
       c.fillStyle=`rgba(217,207,255,${.25+.35*Math.sin(this.phase*3)})`;c.fillRect(-13,-13,3,3);
       c.restore();
     }
+  }
 
     class Tool {
       constructor(x,y,type,hidden=false) { this.x=x;this.y=y;this.w=30;this.h=30;this.type=type;this.taken=false;this.phase=rand(0,6);this.hidden=hidden; }
@@ -364,7 +359,6 @@
         c.restore();
       }
     }
-  }
 
   class Rock {
     constructor(x,y) { this.x=x; this.y=y; this.w=26; this.h=26; this.vy=80; this.active=true; this.rot=0; }
@@ -377,6 +371,7 @@
       c.fillStyle="#9a745c";c.fillRect(-5,-8,5,3);c.fillRect(3,-5,4,3);
       c.fillStyle="#241d22";c.fillRect(-7,4,5,3);c.restore();
     }
+  }
 
     class TimedGate {
       constructor(x,y,h,openFor=2.2,closedFor=1.8,phase=0) {
@@ -447,7 +442,6 @@
         c.restore();
       }
     }
-  }
 
   class Particle {
     constructor(x,y,color) { this.x=x;this.y=y;this.vx=rand(-120,120);this.vy=rand(-160,-30);this.life=rand(.35,.75);this.max=this.life;this.color=color; }
@@ -625,17 +619,17 @@
       }catch{
         return [];
       }
-      loadDifficulty(){
-        const value=localStorage.getItem("g0164Difficulty");
-        return ["easy","normal","hard"].includes(value)?value:"normal";
-      }
-      difficultySettings(){
-        return this.difficulty==="easy"
-          ?{timer:1.25,frequency:1.35,warning:1.8,gateOpen:1.35,gateClosed:.82,initial:1.35}
-          :this.difficulty==="hard"
-          ?{timer:.82,frequency:.78,warning:1.05,gateOpen:.72,gateClosed:1.25,initial:.72}
-          :{timer:1,frequency:1,warning:1.35,gateOpen:1,gateClosed:1,initial:1};
-      }
+    }
+    loadDifficulty(){
+      const value=localStorage.getItem("g0164Difficulty");
+      return ["easy","normal","hard"].includes(value)?value:"normal";
+    }
+    difficultySettings(){
+      return this.difficulty==="easy"
+        ?{timer:1.25,frequency:1.35,warning:1.8,gateOpen:1.35,gateClosed:.82,initial:1.35}
+        :this.difficulty==="hard"
+        ?{timer:.82,frequency:.78,warning:1.05,gateOpen:.72,gateClosed:1.25,initial:.72}
+        :{timer:1,frequency:1,warning:1.35,gateOpen:1,gateClosed:1,initial:1};
     }
     saveProgress(){
       localStorage.setItem("g0164CompletedLevels",JSON.stringify(this.completedLevels));
@@ -762,6 +756,13 @@
       ui.message.classList.toggle("gameover-screen",type==="dead");
       ui.gameOverCheckpoint.style.display=type==="dead"&&this.checkpointRespawn?"block":"none";
       if(type==="dead"){
+        ui.messageCode.textContent="DESCENT FAILED";
+        ui.messageTitle.textContent="GAME OVER";
+        ui.messageText.textContent=this.levelIndex===0?"The beginner cave claimed this run. Retry and use the route markers.":"The cave collapsed before the escape was complete.";
+        ui.messageButton.textContent="RETRY LEVEL";
+        ui.objectiveSummary.classList.add("objective-summary--visible");
+        ui.objectiveSummary.innerHTML=`<div><span>FINAL SCORE</span><b>${String(this.score).padStart(6,"0")}</b></div><div><span>ESSENTIAL TOOLS</span><b>${this.toolCount}/4</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div>${this.levelIndex>=2?`<div><span>HIDDEN ITEMS</span><b>${this.hiddenCollected}/${this.hiddenTotal}</b></div>`:""}${this.levelIndex>=3?`<div><span>CHECKPOINTS</span><b>${this.checkpointCount}/${this.levelIndex===3?3:4}</b></div>`:""}${this.checkpointRespawn?`<div><span>LATEST CHECKPOINT</span><b>AVAILABLE</b></div>`:""}`;
+        audio.death();
       }else if(type==="level"){
         ui.messageCode.textContent="SECTOR CLEARED";ui.messageTitle.textContent="DESCENT DEEPENS";
         ui.messageText.textContent=this.levelIndex===0?"BEGINNER DESCENT COMPLETE":"SECTOR OBJECTIVES COMPLETE";
@@ -776,17 +777,7 @@
           :this.levelIndex<=1
           ?`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>TOOLS COLLECTED</span><b>${this.toolCount}/4 ✓</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`
           :`<div><span>EXIT REACHED</span><b>✓ COMPLETE</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div><div><span>FINAL SCORE</span><b>${this.score}</b></div>`;
-      }
-      if(type==="dead"){
-        ui.messageCode.textContent="DESCENT FAILED";
-        ui.messageTitle.textContent="GAME OVER";
-        ui.messageText.textContent=this.levelIndex===0?"The beginner cave claimed this run. Retry and use the route markers.":"The cave collapsed before the escape was complete.";
-        ui.messageButton.textContent="RETRY LEVEL";
-        ui.objectiveSummary.classList.add("objective-summary--visible");
-        ui.objectiveSummary.innerHTML=`<div><span>FINAL SCORE</span><b>${String(this.score).padStart(6,"0")}</b></div><div><span>ESSENTIAL TOOLS</span><b>${this.toolCount}/4</b></div><div><span>CRYSTALS</span><b>${this.collected}/${this.levelTotal}</b></div>${this.levelIndex>=2?`<div><span>HIDDEN ITEMS</span><b>${this.hiddenCollected}/${this.hiddenTotal}</b></div>`:""}${this.levelIndex>=3?`<div><span>CHECKPOINTS</span><b>${this.checkpointCount}/${this.levelIndex===3?3:4}</b></div>`:""}${this.checkpointRespawn?`<div><span>LATEST CHECKPOINT</span><b>AVAILABLE</b></div>`:""}`;
-        audio.death();
-      }
-      else {ui.messageCode.textContent="PROTOCOL COMPLETE";ui.messageTitle.textContent="ESCAPED";ui.messageText.textContent=`All caverns cleared. Final score ${this.score}.`;ui.messageButton.textContent="PLAY AGAIN";audio.win();}
+      }else{ui.messageCode.textContent="PROTOCOL COMPLETE";ui.messageTitle.textContent="ESCAPED";ui.messageText.textContent=`All caverns cleared. Final score ${this.score}.`;ui.messageButton.textContent="PLAY AGAIN";audio.win();}
       this.messageActionType=type;
     }
     messageAction() {
@@ -827,6 +818,12 @@
     }
     update(dt) {
       if(this.state==="menu"){this.time+=dt;return;}
+      if(this.state==="victory"){
+        this.victoryTime+=dt;
+        this.particles.forEach(p=>p.update(dt));this.particles=this.particles.filter(p=>p.life>0);
+        if(this.victoryTime>4.5)this.showVictoryScreen();
+        return;
+      }
       if(this.state!=="playing")return;
       const interact=input.interactPressed;input.interactPressed=false;
       this.time+=dt;
