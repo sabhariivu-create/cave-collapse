@@ -14,6 +14,7 @@
     hud: document.getElementById("gameHud"), hudControls: document.getElementById("hudControls"),
     hudScore: document.getElementById("hudScore"), hudTimer: document.getElementById("hudTimer"),
     hudHealth: document.getElementById("hudHealth"), hudTools: document.getElementById("hudTools"),
+    hudToolCount: document.getElementById("hudToolCount"),
     hudPause: document.getElementById("hudPauseButton"), hudRestart: document.getElementById("hudRestartButton"),
     hudSound: document.getElementById("hudSoundButton"),
     menu: document.getElementById("menuScreen"), pause: document.getElementById("pauseScreen"),
@@ -245,6 +246,36 @@
       c.fillStyle="#7658dc";c.fillRect(5,-2,3,8);
       c.restore();
     }
+
+    class Tool {
+      constructor(x,y,type) { this.x=x;this.y=y;this.w=30;this.h=30;this.type=type;this.taken=false;this.phase=rand(0,6); }
+      update(dt){this.phase+=dt*3;}
+      draw(c,camX){
+        if(this.taken)return;
+        const x=Math.round(this.x-camX+15),y=Math.round(this.y+15+Math.sin(this.phase)*4);
+        c.save();c.translate(x,y);
+        c.fillStyle="rgba(255,177,59,.09)";c.fillRect(-18,-18,36,36);
+        if(this.type==="rope"){
+          c.strokeStyle="#c28a54";c.lineWidth=3;c.beginPath();c.arc(0,0,9,0,7);c.stroke();
+          c.strokeStyle="#f0c76d";c.lineWidth=2;c.beginPath();c.arc(0,0,5,0,7);c.stroke();
+          c.fillStyle="#d7b17c";c.fillRect(-12,-2,7,4);
+        }else if(this.type==="lantern"){
+          c.fillStyle="#332436";c.fillRect(-8,-7,16,15);c.fillStyle="#ffb13b";c.fillRect(-5,-4,10,9);
+          c.fillStyle="#ffe6a3";c.fillRect(-2,-2,4,5);c.fillStyle="#7a5141";c.fillRect(-10,-9,20,3);
+          c.strokeStyle="#c28a54";c.lineWidth=2;c.beginPath();c.arc(0,-9,6,Math.PI,0);c.stroke();
+        }else if(this.type==="gear"){
+          c.fillStyle="#6b5548";c.fillRect(-10,-8,7,17);c.fillRect(3,-8,7,17);
+          c.fillStyle="#ffb13b";c.fillRect(-13,-10,13,4);c.fillRect(0,-10,13,4);
+          c.fillStyle="#d7b17c";c.fillRect(-8,-4,3,9);c.fillRect(5,-4,3,9);
+          c.strokeStyle="#c28a54";c.lineWidth=2;c.beginPath();c.moveTo(-7,-6);c.lineTo(7,6);c.stroke();
+        }else{
+          c.fillStyle="#b58b55";c.fillRect(-12,-10,24,20);c.fillStyle="#e2c99e";c.fillRect(-9,-7,18,14);
+          c.fillStyle="#5b3cb3";c.fillRect(-6,-4,5,4);c.fillRect(2,-1,5,4);
+          c.strokeStyle="#6b5548";c.lineWidth=1;c.beginPath();c.moveTo(-7,5);c.lineTo(0,0);c.lineTo(7,5);c.stroke();
+        }
+        c.restore();
+      }
+    }
   }
 
   class Rock {
@@ -272,6 +303,7 @@
       platforms:[[0,470,520,90],[570,430,220,130],[850,470,320,90],[1200,410,180,150],[1430,470,280,90],[1770,410,160,150],[1980,470,520,90],
         [330,350,130,20],[690,310,120,20,"crumble"],[970,330,130,20],[1260,280,130,20],[1530,350,120,20,"crumble"],[1810,295,120,20]],
       crystals:[[370,310],[720,270],[1010,290],[1300,240],[1570,310],[1840,255],[2160,415]],
+      tools:[["270","420","rope"],["620","400","lantern"],["1260","250","gear"],["1810","265","map"]],
       rocks:[{x:890,t:1.2},{x:1320,t:2.1},{x:2070,t:1.7}]
     },
     {
@@ -279,6 +311,7 @@
       platforms:[[0,470,390,90],[440,470,160,90],[650,420,130,140],[830,470,180,90],[1060,390,130,170],[1240,470,250,90],[1540,390,140,170],[1730,470,180,90],[1960,420,130,140],[2140,470,170,90],[2360,390,120,170],[2530,470,270,90],
         [250,330,120,20,"crumble"],[500,300,120,20],[850,310,110,20,"crumble"],[1100,250,110,20],[1320,320,120,20,"crumble"],[1600,250,120,20],[1780,320,110,20,"crumble"],[2020,280,120,20],[2400,250,110,20,"crumble"]],
       crystals:[[290,290],[540,260],[890,270],[1140,210],[1360,280],[1640,210],[1820,280],[2060,240],[2430,210],[2600,420]],
+      tools:[["270","420","rope"],["690","390","lantern"],["1110","220","gear"],["2020","250","map"]],
       rocks:[{x:470,t:.8},{x:870,t:1.4},{x:1260,t:.9},{x:1780,t:1.5},{x:2390,t:1.1}]
     },
     {
@@ -286,6 +319,7 @@
       platforms:[[0,470,300,90],[350,470,130,90],[530,410,110,150],[690,470,160,90],[900,390,120,170],[1070,470,170,90],[1290,410,100,150],[1440,470,150,90],[1640,370,120,190],[1810,470,190,90],[2050,400,110,160],[2210,470,140,90],[2400,380,120,180],[2570,470,170,90],[2790,400,120,160],[2960,470,140,90],
         [180,330,100,20,"crumble"],[370,290,100,20],[560,250,100,20,"crumble"],[730,310,100,20],[930,220,100,20,"crumble"],[1100,300,100,20],[1320,250,100,20,"crumble"],[1470,300,100,20],[1680,210,100,20,"crumble"],[1850,300,100,20],[2080,240,100,20,"crumble"],[2240,300,100,20],[2430,220,100,20,"crumble"],[2610,300,100,20],[2820,240,100,20,"crumble"]],
       crystals:[[220,290],[410,250],[600,210],[770,270],[970,180],[1140,260],[1360,210],[1510,260],[1720,170],[1890,260],[2120,200],[2280,260],[2470,180],[2650,260],[2860,200],[3010,420]],
+      tools:[["200","420","rope"],["570","380","lantern"],["930","190","gear"],["2080","210","map"]],
       rocks:[{x:380,t:.7},{x:720,t:1.2},{x:930,t:.6},{x:1310,t:1.3},{x:1660,t:.8},{x:2080,t:1.1},{x:2430,t:.7},{x:2820,t:1.0}]
     }
   ];
@@ -339,10 +373,11 @@
       else if(resetLevel) this.score=this.levelStartScore;
       else this.levelStartScore=this.score;
       const l=levels[index]; this.player=new Player(...l.spawn); this.platforms=l.platforms.map(p=>new Platform(...p));
-      this.crystals=l.crystals.map(c=>new Crystal(...c)); this.rocks=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t}));
+      this.crystals=l.crystals.map(c=>new Crystal(...c)); this.toolItems=l.tools.map(t=>new Tool(Number(t[0]),Number(t[1]),t[2]));
+      this.rocks=[]; this.rockDefs=l.rocks.map(r=>({...r,t:r.t}));
       this.exit={x:l.exit[0],y:l.exit[1],w:50,h:80}; this.cameraX=0; this.time=0; this.particles=[];
       this.collected=0; this.levelTotal=this.crystals.length;
-      this.health=3; this.timer=180; this.tools={rope:false,torch:false,compass:false};
+      this.health=3; this.timer=180; this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
       ui.hudPause.querySelector("span").textContent="Ⅱ";
       ui.hudPause.querySelector("small").textContent="PAUSE";
@@ -382,8 +417,13 @@
         ui.hudHealth.innerHTML=Array.from({length:3},(_,i)=>`<span class="${i<this.health?"":"empty"}">♥</span>`).join(" ");
       }
       if(ui.hudTools){
-        ui.hudTools.querySelectorAll("[data-tool]").forEach(slot=>slot.classList.toggle("collected",this.tools[slot.dataset.tool]));
+        ui.hudTools.querySelectorAll("[data-tool]").forEach(slot=>{
+          const collected=this.tools[slot.dataset.tool];
+          slot.classList.toggle("collected",collected);
+          slot.querySelector(".tool-progress i").style.width=collected?"100%":"0";
+        });
       }
+      if(ui.hudToolCount)ui.hudToolCount.textContent=`${this.toolCount}/4`;
     }
     burst(x,y,color,count=10) {
       for(let i=0;i<count;i++)this.particles.push(new Particle(x,y,color));
@@ -397,6 +437,7 @@
       this.player.update(dt,this.platforms,levels[this.levelIndex].width);
       this.platforms.forEach(p=>p.update(dt));
       this.crystals.forEach(c=>c.update(dt));
+      this.toolItems.forEach(t=>t.update(dt));
       this.rocks.forEach(r=>r.update(dt));
       this.particles.forEach(p=>p.update(dt)); this.particles=this.particles.filter(p=>p.life>0);
       for(const def of this.rockDefs) {
@@ -415,10 +456,13 @@
       for(const c of this.crystals) {
         if(!c.taken&&overlap(this.player,c)){
           c.taken=true;this.collected++;this.score+=250;
-          if(this.collected===1)this.tools.rope=true;
-          if(this.collected===3)this.tools.torch=true;
-          if(this.collected===5)this.tools.compass=true;
           this.burst(c.x+12,c.y+15,"#9070ff",14);audio.crystal();this.updateUI();
+        }
+      }
+      for(const t of this.toolItems){
+        if(!t.taken&&overlap(this.player,t)){
+          t.taken=true;this.tools[t.type]=true;this.toolCount=Object.values(this.tools).filter(Boolean).length;
+          this.score+=500;this.burst(t.x+15,t.y+15,"#ffb13b",12);audio.crystal();this.updateUI();
         }
       }
       if(this.player.y>H+120){this.health=0;this.updateUI();this.death();}
@@ -486,6 +530,7 @@
         return;
       }
       this.platforms.forEach(p=>p.draw(ctx,this.cameraX));
+      this.toolItems.forEach(t=>t.draw(ctx,this.cameraX));
       this.crystals.forEach(c=>c.draw(ctx,this.cameraX));
       this.rocks.forEach(r=>r.draw(ctx,this.cameraX));
       const ex=Math.round(this.exit.x-this.cameraX);

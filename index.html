@@ -35,10 +35,13 @@
           <small>HEALTH</small><span id="hudHealth" class="health-pips">♥ ♥ ♥</span>
         </div>
         <div class="hud-block hud-block--tools">
-          <small>COLLECTED TOOLS</small>
-          <span id="hudTools" class="tool-slots">
-            <i data-tool="rope">R</i><i data-tool="torch">T</i><i data-tool="compass">C</i>
-          </span>
+          <small>COLLECTED TOOLS <b id="hudToolCount">0/4</b></small>
+          <div id="hudTools" class="tool-slots">
+            <div class="tool-slot" data-tool="rope" title="Rope"><span class="tool-icon">⛓</span><span class="tool-name">ROPE</span><span class="tool-progress"><i></i></span></div>
+            <div class="tool-slot" data-tool="lantern" title="Lantern"><span class="tool-icon">◉</span><span class="tool-name">LANTERN</span><span class="tool-progress"><i></i></span></div>
+            <div class="tool-slot" data-tool="gear" title="Climbing Gear"><span class="tool-icon">▲</span><span class="tool-name">GEAR</span><span class="tool-progress"><i></i></span></div>
+            <div class="tool-slot" data-tool="map" title="Cave Map"><span class="tool-icon">▦</span><span class="tool-name">MAP</span><span class="tool-progress"><i></i></span></div>
+          </div>
         </div>
       </div>
 
