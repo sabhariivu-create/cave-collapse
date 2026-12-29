@@ -16,7 +16,10 @@
     hudHealth: document.getElementById("hudHealth"), hudTools: document.getElementById("hudTools"),
     hudToolCount: document.getElementById("hudToolCount"),
     hudPause: document.getElementById("hudPauseButton"), hudRestart: document.getElementById("hudRestartButton"),
-    hudSound: document.getElementById("hudSoundButton"),
+    hudSound: document.getElementById("hudSoundButton"), hudInventory: document.getElementById("hudInventoryButton"),
+    inventoryPanel: document.getElementById("inventoryPanel"), inventoryClose: document.getElementById("inventoryCloseButton"),
+    inventoryProgressText: document.getElementById("inventoryProgressText"), inventoryProgressBar: document.getElementById("inventoryProgressBar"),
+    inventoryObjective: document.getElementById("inventoryObjective"),
     menu: document.getElementById("menuScreen"), pause: document.getElementById("pauseScreen"),
     message: document.getElementById("messageScreen"), messageCode: document.getElementById("messageCode"),
     messageTitle: document.getElementById("messageTitle"), messageText: document.getElementById("messageText"),
@@ -515,12 +518,15 @@
         ui.hudSound.querySelector("span").textContent=muted?"×":"♪";
         if(!muted)audio.tone(520,.09,"sine",.04,100);
       });
+      ui.hudInventory.addEventListener("click",()=>this.toggleInventory());
+      ui.inventoryClose.addEventListener("click",()=>this.toggleInventory(false));
       document.addEventListener("visibilitychange",()=>{if(document.hidden&&this.state==="playing")this.togglePause();});
       requestAnimationFrame(t=>this.loop(t));
     }
     menu() {
       this.state="menu"; input.reset(); ui.menu.classList.add("screen--visible"); ui.pause.classList.remove("screen--visible"); ui.message.classList.remove("screen--visible");
       ui.hud.classList.remove("game-hud--visible");ui.hudControls.classList.remove("hud-controls--visible");
+      this.toggleInventory(false);
       this.showMenuView("menuHome");
     }
     showMenuView(id) {
@@ -576,6 +582,7 @@
       this.health=3; this.timer=index===0?180:index===1?150:index===2?120:index===3?105:90;
       this.tools={rope:false,lantern:false,gear:false,map:false}; this.toolCount=0;
       this.exitLocked=false;
+      this.toggleInventory(false);
       ui.hud.classList.add("game-hud--visible");ui.hudControls.classList.add("hud-controls--visible");
       ui.hudPause.querySelector("span").textContent="Ⅱ";
       ui.hudPause.querySelector("small").textContent="PAUSE";
@@ -587,6 +594,41 @@
       else if(this.state==="paused"){this.state="playing";ui.pause.classList.remove("screen--visible");}
       ui.hudPause.querySelector("span").textContent=this.state==="paused"?"▶":"Ⅱ";
       ui.hudPause.querySelector("small").textContent=this.state==="paused"?"RESUME":"PAUSE";
+    }
+    toggleInventory(open=null){
+      const shouldOpen=open===null?!ui.inventoryPanel.classList.contains("inventory-panel--visible"):open;
+      ui.inventoryPanel.classList.toggle("inventory-panel--visible",shouldOpen);
+      ui.inventoryPanel.setAttribute("aria-hidden",String(!shouldOpen));
+      if(shouldOpen){
+        if(this.state==="playing"){this.state="paused";input.reset();}
+        this.updateInventory();
+      }else if(this.state==="paused"&&ui.pause&&!ui.pause.classList.contains("screen--visible")){
+        this.state="playing";
+      }
+    }
+    updateInventory(){
+      if(!this.tools)return;
+      const names={rope:"ROPE",lantern:"LANTERN",gear:"CLIMBING GEAR",map:"CAVE MAP"};
+      document.querySelectorAll(".inventory-item").forEach(item=>{
+        const type=item.dataset.tool,collected=this.tools[type];
+        item.classList.toggle("collected",collected);
+        item.querySelector(".inventory-status").textContent=collected?"COLLECTED":"NOT COLLECTED";
+        item.querySelector(".inventory-check").textContent=collected?"✓":"○";
+        item.setAttribute("aria-label",`${names[type]}: ${collected?"collected":"not collected"}`);
+      });
+      ui.inventoryProgressText.textContent=`${this.toolCount} / 4 TOOLS`;
+      ui.inventoryProgressBar.style.width=`${this.toolCount*25}%`;
+      const complete=this.toolCount===4;
+      ui.inventoryObjective.classList.toggle("complete",complete);
+      ui.inventoryObjective.textContent=complete?"OBJECTIVE COMPLETE — EXIT UNLOCKED":"EXIT LOCKED — COLLECT ALL 4 ESSENTIAL TOOLS";
+      if(this.levelIndex>=2){
+        const hiddenDone=this.hiddenCollected===this.hiddenTotal;
+        const checkpointsDone=this.levelIndex===2||this.levelIndex===3&&this.checkpointCount===3||this.levelIndex===4&&this.checkpointCount===4;
+        ui.inventoryObjective.textContent=complete&&hiddenDone&&checkpointsDone
+          ?"ALL LEVEL OBJECTIVES COMPLETE — EXIT UNLOCKED"
+          :`OBJECTIVES — TOOLS ${this.toolCount}/4${this.levelIndex>=2?` • HIDDEN ${this.hiddenCollected}/${this.hiddenTotal}`:""}${this.levelIndex>=3?` • CHECKPOINTS ${this.checkpointCount}/${this.levelIndex===3?3:4}`:""}`;
+        ui.inventoryObjective.classList.toggle("complete",complete&&hiddenDone&&checkpointsDone);
+      }
     }
     message(type) {
       this.state=type==="won"?"won":"dead";
@@ -643,6 +685,7 @@
         });
       }
       if(ui.hudToolCount)ui.hudToolCount.textContent=`${this.toolCount}/4`;
+      this.updateInventory();
     }
     burst(x,y,color,count=10) {
       for(let i=0;i<count;i++)this.particles.push(new Particle(x,y,color));

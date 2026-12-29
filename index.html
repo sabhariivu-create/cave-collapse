@@ -48,7 +48,34 @@
       <div class="hud-controls" id="hudControls">
         <button id="hudPauseButton" aria-label="Pause game"><span>Ⅱ</span><small>PAUSE</small></button>
         <button id="hudRestartButton" aria-label="Restart level"><span>↻</span><small>RESTART</small></button>
+        <button id="hudInventoryButton" aria-label="Open inventory"><span>▣</span><small>INVENTORY</small></button>
         <button id="hudSoundButton" aria-label="Toggle sound"><span>♪</span><small>SOUND</small></button>
+      </div>
+
+      <div class="inventory-panel" id="inventoryPanel" aria-hidden="true">
+        <div class="inventory-panel__head">
+          <div><span>FIELD INVENTORY</span><b>ESSENTIAL CAVE TOOLS</b></div>
+          <button id="inventoryCloseButton" aria-label="Close inventory">×</button>
+        </div>
+        <div class="inventory-progress">
+          <span>OBJECTIVE PROGRESS</span><b id="inventoryProgressText">0 / 4 TOOLS</b>
+          <div><i id="inventoryProgressBar"></i></div>
+        </div>
+        <div class="inventory-grid" id="inventoryGrid">
+          <div class="inventory-item" data-tool="rope">
+            <span class="inventory-item__icon">⛓</span><div><b>ROPE</b><small>FOR SAFER DESCENTS</small><span class="inventory-status">NOT COLLECTED</span></div><i class="inventory-check">○</i>
+          </div>
+          <div class="inventory-item" data-tool="lantern">
+            <span class="inventory-item__icon">◉</span><div><b>LANTERN</b><small>REVEALS DARK PATHS</small><span class="inventory-status">NOT COLLECTED</span></div><i class="inventory-check">○</i>
+          </div>
+          <div class="inventory-item" data-tool="gear">
+            <span class="inventory-item__icon">▲</span><div><b>CLIMBING GEAR</b><small>FOR NARROW LEDGES</small><span class="inventory-status">NOT COLLECTED</span></div><i class="inventory-check">○</i>
+          </div>
+          <div class="inventory-item" data-tool="map">
+            <span class="inventory-item__icon">▦</span><div><b>CAVE MAP</b><small>MARKS SAFE ROUTES</small><span class="inventory-status">NOT COLLECTED</span></div><i class="inventory-check">○</i>
+          </div>
+        </div>
+        <div class="inventory-objective" id="inventoryObjective">EXIT LOCKED — COLLECT ALL 4 ESSENTIAL TOOLS</div>
       </div>
 
       <div class="screen menu-screen screen--visible" id="menuScreen">
